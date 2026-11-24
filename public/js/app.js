@@ -1,16 +1,16 @@
-import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa } from "./calc.js?v=0.4.26";
-import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.4.26";
-import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.4.26";
-import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.4.26";
-import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.4.26";
-import { openScanner, closeScanner } from "./scanner.js?v=0.4.26";
-import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.4.26";
-import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.4.26";
-import { desarmarSku } from "./sku.js?v=0.4.26";
+import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa } from "./calc.js?v=0.4.27";
+import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.4.27";
+import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.4.27";
+import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.4.27";
+import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.4.27";
+import { openScanner, closeScanner } from "./scanner.js?v=0.4.27";
+import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.4.27";
+import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.4.27";
+import { desarmarSku } from "./sku.js?v=0.4.27";
 
 const CLIENT_ID = "273765990336-id4d6tq1b77lqq35si9rk66eb94k16h3.apps.googleusercontent.com";
 // Versión: la cambia scripts/bump-version.mjs junto con public/version.json y CACHE de sw.js.
-const APP_VERSION = "0.4.26";
+const APP_VERSION = "0.4.27";
 // Canal por el que llegó el cliente. Los de texto (sin ícono) son buscadores, asistentes de IA y la tienda en línea.
 const CANALES = [["WA", "WhatsApp"], ["IG", "Instagram"], ["FB", "Facebook"], ["TT", "TikTok"],
   ["GO", "Google"], ["GP", "ChatGPT"], ["GE", "Gemini"], ["CL", "Claude"], ["TI", "Tienda"], ["OT", "Otro"]];
@@ -1018,7 +1018,8 @@ function openInfo(k) {
   const it = S.draft.items[k]; if (!it) return;
   const cat = S.catalog.find((x) => x.id === it.productId && (x.ptav || null) === (it.ptav || null)) || {};
   const t = cat.t || it.t || null;   // la del catálogo (Odoo) manda; la de la línea es respaldo
-  const iva = (v) => money(r2(v * 1.16));
+  // Con IVA igual que la tienda (geek-sync conIvaTramo): si queda a centavos del peso, peso cerrado ($35.99 → $36).
+  const iva = (v) => { const c = v * 1.16, r = Math.round(c); return money(Math.abs(c - r) < 0.02 ? r : r2(c)); };
   let actual = 0; if (t) t.forEach(([d], i) => { if (Number(it.q) >= d) actual = i; });
   const filas = t ? t.map(([d, p], i) => {
     const hasta = i < t.length - 1 ? `–${(t[i + 1][0] - 1).toLocaleString("es-MX")}` : "+";
