@@ -127,6 +127,7 @@ Límites: cada endpoint del bot registra en el log como cualquier otro (`usuario
 - **Datos del cliente:** el teléfono sale del contacto de Chatwoot (el número de WhatsApp) y nunca se le pregunta. El nombre siempre se pregunta en el paso 5 del flujo de confirmación, porque el nombre del contacto en WhatsApp suele ser un apodo.
 - **Flujo de confirmación antes de cotizar** (pedido de Victor, 26 nov 2026). Una cotización es un documento oficial: Kumi no la crea hasta que el cliente confirma qué quiere y que sí la quiere.
   1. **Entender:** Kumi pregunta lo que falte hasta tener, por cada producto, qué es, cantidad, color, técnica (o si lleva logo) y fecha en que lo necesita. Usa `buscar_productos` para aterrizarlo a opciones reales del catálogo.
+     - Los mensajes que llegan desde la tienda en línea traen el SKU (p. ej. «Hola, quiero cotizar 100 pza(s) de Bolígrafo … (KK-PLU-A2955-AZU) con mi logo»). Kumi busca ese SKU con `buscar_productos` y no pregunta qué producto es; solo pregunta lo que falte. No repite preguntas que el cliente ya contestó en su mensaje. (Pre-entrenamiento, 27 nov 2026.)
   2. **Resumir:** le escribe al cliente un resumen claro, en lenguaje de cliente y sin claves internas. Ejemplo:
      > Te confirmo lo que necesitas:
      > • 30 termos de acero inoxidable color negro, con tu logo en grabado láser
