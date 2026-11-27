@@ -37,6 +37,25 @@ ok(buscarParaBot(productos, "Cromografic", 5, ahora, 24, 10).length === 0, "el n
 
 // Recorrido profundo: ninguna llave prohibida ni nombre de proveedor
 const todo = [...gorra, ...buscarParaBot(productos, "termo", 5, ahora, 24, 10), ...playera];
+// Orden por relevancia y un resultado por modelo (staging: «boligrafo» traía 10 colores de agendarios con bolígrafo).
+const conOrden = [];
+for (const [i, col] of ["Azul", "Celeste", "Lila", "Negro", "Rosa", "Verde", "Gris", "Rojo", "Blanco", "Café", "Amarillo"].entries())
+  conOrden.push({ k: "a" + i, id: 200 + i, tpl: 50, n: `Agendario Madison con bolígrafo (${col})`, p: 165, iva: true, code: `KA002${i}`, cat: "Agendas y agendarios", col: { n: col } });
+conOrden.push({ k: "b1", id: 300, tpl: 60, n: "Bolígrafo Metálico Slim (Azul)", p: 20, iva: true, code: "KB001A", cat: "Bolígrafos", t: [[1, 20], [100, 15], [500, 12]], col: { n: "Azul" } });
+conOrden.push({ k: "b2", id: 301, tpl: 60, n: "Bolígrafo Metálico Slim (Negro)", p: 20, iva: true, code: "KB001N", cat: "Bolígrafos", t: [[1, 20], [100, 15], [500, 12]], col: { n: "Negro" } });
+conOrden.push({ k: "b3-tec7", id: 302, tpl: 61, n: "Bolígrafo Eco · Grabado láser", p: 30, iva: true, code: "KB002", cat: "Bolígrafos" });
+conOrden.push({ k: "b3-tec8", id: 302, tpl: 61, n: "Bolígrafo Eco · Tampografía", p: 25, iva: true, code: "KB002", cat: "Bolígrafos" });
+const bol = buscarParaBot(conOrden, "boligrafo", 200, ahora, 24, 10);
+ok(bol[0] && bol[0].nombre.startsWith("Bolígrafo Metálico"), "«boligrafo»: primero los bolígrafos, no los agendarios con bolígrafo → " + (bol[0] && bol[0].nombre));
+ok(bol.filter((p) => /Agendario/.test(p.nombre)).length === 1, "un solo resultado por modelo (los 11 colores del agendario cuentan como 1)");
+ok(bol.length === 4, `bolígrafo Metálico, Eco láser, Eco tampografía y el agendario → ${bol.length}`);
+const slim = bol.find((p) => /Metálico/.test(p.nombre));
+ok(slim && Array.isArray(slim.colores) && slim.colores.map((c) => c.color).join() === "Azul,Negro" && slim.colores.every((c) => c.k && c.existencia),
+  "el modelo trae sus colores con su clave k y su existencia");
+ok(slim && slim.precio_para_cantidad === precioConIva(15, true), "precio por cantidad del tramo de 100 → " + (slim && slim.precio_para_cantidad));
+ok(bol.filter((p) => /Eco/.test(p.nombre)).length === 2, "cada técnica del mismo producto sigue siendo un resultado aparte (cambia el precio)");
+ok(gorra[0].colores === undefined, "con un solo color no se agrega «colores»");
+
 const malas = [];
 const recorre = (x, ruta) => {
   if (Array.isArray(x)) x.forEach((v, i) => recorre(v, `${ruta}[${i}]`));
