@@ -812,6 +812,8 @@ const CFG_FIELDS = [
     ["temporada_alta_meses", "Meses de temporada alta", "", "Números de mes separados por coma (11,12 = noviembre y diciembre). Vacío = sin temporada alta."],
     ["temporada_alta_dias_extra", "Días extra en temporada alta", "numeric", "El tiempo de entrega sale de cada producto en Odoo (Ventas → Plazo de entrega al cliente: máximo de días hábiles hasta 100 piezas). Se toma el mayor de la cotización y en temporada alta se suman estos días. «Tiempo de entrega» de arriba se usa sin partidas, con más de 100 piezas o con un producto sin plazo."],
     ["vigencia_dias", "Vigencia (días)", "numeric"], ["terminos", "Términos y condiciones", "area"]]],
+  ["Kumi (WhatsApp)", [["kumi_total_maximo", "Total máximo que Kumi cotiza sola (con IVA)", "numeric", "Arriba de este total, Kumi no cotiza y pasa la conversación a Eunice."],
+    ["existencia_horas_frescura", "Horas que vale una lectura de existencia", "numeric", "Después de este tiempo, la existencia del proveedor se da como «por confirmar»."]]],
   ["Correo", [["correo_cotizacion", "Mensaje del correo de cotización", "area", "Puedes usar {cliente}, {folio}, {total}, {vigencia} y {whatsapp}. Solo se manda a clientes con al menos una compra."],
     ["correo_remitente", "Remitente de los correos (dirección de Odoo)", "email", "Debe ser del dominio de Odoo (p. ej. notifications@kuukum.odoo.com) para no caer en spam."]]],
   ["Acceso", [["usuarios_permitidos", "Correos con acceso (uno por línea)", "area"]]]

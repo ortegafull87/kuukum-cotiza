@@ -329,5 +329,23 @@ ok(r.status === 403 && r.data.auth === true, "correo sin acceso -> 403 auth:true
   } else console.log("  (sin archivo de log de wrangler: se omite la revisión de la línea JSON)");
 }
 
+// 11. Kumi: tokens del bot (BOT_TOKEN=bot-test) y del alimentador (FEEDER_TOKEN=feed-test)
+const BOT = "bot-test", FEEDER = "feed-test";
+async function conToken(path, token, body) {
+  const headers = { "content-type": "application/json" };
+  if (token) headers.authorization = "Bearer " + token;
+  const r = await fetch(APP + "/api/" + path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, data: await r.json().catch(() => null) };
+}
+{
+  ok((await conToken("bot/productos?q=gorra")).status === 401, "bot sin token → 401");
+  ok((await conToken("bot/productos?q=gorra", "otro")).status === 401, "bot con token equivocado → 401");
+  ok((await conToken("existencias", BOT, { fuente: "x", filas: [] })).status === 401, "token del bot contra /api/existencias → 401");
+  ok((await conToken("bot/productos?q=gorra", FEEDER)).status === 401, "token del alimentador contra /api/bot → 401");
+  ok((await conToken("catalogo", BOT)).status === 401, "token del bot no abre la app (/api/catalogo → 401)");
+  const nada = await conToken("bot/nada", BOT);
+  ok(nada.status === 404 && nada.data && /no disponible/i.test(nada.data.error), "ruta del bot fuera de la lista → 404", nada);
+}
+
 console.log(fails ? `\n${fails} prueba(s) fallaron` : "\nTodo bien");
 process.exit(fails ? 1 : 0);
