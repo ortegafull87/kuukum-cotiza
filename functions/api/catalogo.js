@@ -19,7 +19,7 @@ export async function onRequestGet({ env, data }) {
     const call = odoo(env, data.log);
     const rows = await call("product.product", "search_read", {
       domain: [["sale_ok", "=", true], ["active", "=", true]],
-      fields: ["id", "display_name", "default_code", "x_sku_anterior", "list_price", "standard_price", "taxes_id", "product_tmpl_id", "categ_id", "product_template_attribute_value_ids"],
+      fields: ["id", "display_name", "default_code", "x_sku_anterior", "list_price", "standard_price", "taxes_id", "product_tmpl_id", "categ_id", "product_template_attribute_value_ids", "sale_delay"],
       limit: 2000
     });
     const skip = new Set(String(data.config.excluir_codigos || "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean));
@@ -143,6 +143,8 @@ export async function onRequestGet({ env, data }) {
       if (l) o.catL = l;
       const col = colorDe.get(r.id);
       if (col) o.col = col;
+      // Máximo de días hábiles hasta 100 piezas (Odoo: Plazo de entrega al cliente). Lo usa plazoEntrega().
+      if (Number(r.sale_delay) > 0) o.dias = Number(r.sale_delay);
       return o;
     };
     const out = [], revisar = [];

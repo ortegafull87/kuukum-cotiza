@@ -1,4 +1,4 @@
-import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa } from "./calc.js?v=0.4.27";
+import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.4.27";
 import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.4.27";
 import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.4.27";
 import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.4.27";
@@ -319,7 +319,7 @@ function newDraft(base = {}) {
     uuid: crypto.randomUUID(), folio: null, fecha: new Date().toISOString(), creadoPor: S.user.email,
     cliente: { odooId: null, nombre: "", tel: "", email: "" }, canal: "WA",
     items: [], desc: 0, iva: false,
-    anticipoPct: Number(c.anticipo_pct ?? 60), entrega: c.entrega_texto || "5 a 7 días hábiles",
+    anticipoPct: Number(c.anticipo_pct ?? 60), entrega: c.entrega_texto || "8 a 10 días hábiles",
     vigencia: Number(c.vigencia_dias ?? 15), notas: "", estado: "borrador", step: 1, ...base
   };
 }
@@ -513,8 +513,23 @@ const marginClass = (m) => (m >= 45 ? "ok" : m >= 30 ? "warn" : "bad");
 const marginBadge = (m) => `<span class="badge b-${marginClass(m)}">${Math.round(m)}%</span>`;
 
 // Paso 3: condiciones
+// Plazo calculado con los días que trae cada producto en el catálogo (Odoo).
+function plazoDraft(d = S.draft) {
+  return plazoEntrega(S.cfg || {}, d.items, (i) => (S.catalog.find((x) => x.id === i.productId) || {}).dias);
+}
+// Mientras nadie lo escriba a mano, el tiempo de entrega sigue a las partidas.
+function syncEntrega(d = S.draft) {
+  const pl = plazoDraft(d);
+  if (!d.entregaManual && d.entrega !== pl.texto) { d.entrega = pl.texto; saveDraft(); }
+  return pl;
+}
 function stepCondiciones() {
   const d = S.draft;
+  const pl = syncEntrega(d);
+  const hintEntrega = d.entregaManual ? (pl.texto !== d.entrega ? `Escrito a mano. Según los productos: ${esc(pl.texto)}.` : "")
+    : pl.auto ? `Según los productos${pl.extra ? `, con ${pl.extra} días extra de temporada alta` : ""}.`
+    : pl.motivo ? `Confírmalo: ${esc(pl.motivo)}.` : "";
+  const hintSin = !d.entregaManual && pl.auto && pl.sinPlazo?.length ? ` No cuentan (sin plazo en Odoo): ${esc(pl.sinPlazo.slice(0, 3).map(corto).join(", "))}${pl.sinPlazo.length > 3 ? "…" : ""}.` : "";
   return `
     <div class="card"><h3>Descuento por volumen</h3>
       <div class="chips wrap">${[0, 5, 10, 15, 20].map((v) => `<button class="chip ${Number(d.desc) === v ? "on" : ""}" data-act="desc" data-v="${v}">${v ? v + "%" : "Sin descuento"}</button>`).join("")}</div>
@@ -529,6 +544,7 @@ function stepCondiciones() {
         <label class="field">Vigencia (días)<input class="num" id="vigencia" inputmode="numeric" value="${esc(d.vigencia)}"></label>
       </div>
       <label class="field">Tiempo de entrega<input id="entrega" value="${esc(d.entrega)}"></label>
+      ${hintEntrega || hintSin ? `<div class="muted small">${hintEntrega}${hintSin}</div>` : ""}
       <label class="field">Notas para el cliente<textarea id="notas" rows="3" placeholder="Ej. Incluye diseño. Tallas por confirmar.">${esc(d.notas)}</textarea></label>
     </div>
     <div class="card" id="mini3">${totalsBlock(d)}</div>`;
@@ -561,6 +577,7 @@ const pagoCard = (q, t, saldo = "Saldo contra entrega") => q.comparativa ? "" : 
 // Paso 4: verificar
 function stepVerificar() {
   const d = S.draft, t = calc(d);
+  syncEntrega(d);
   return `
     <div class="card"><h3>Cliente</h3>
       <div><b style="font-size:17px">${esc(d.cliente.nombre)}</b><div class="muted small">${esc([d.cliente.tel, d.cliente.email].filter(Boolean).join(" · "))} · ${canalName(d.canal)}</div></div>
@@ -791,7 +808,10 @@ const CFG_FIELDS = [
   ["Contacto en el PDF", [["email", "Correo", "email"], ["telefono", "Teléfono", "tel"], ["whatsapp", "WhatsApp", "tel"], ["sitio_web", "Sitio web"],
     ["instagram", "Instagram (usuario)"], ["facebook", "Facebook (usuario)"], ["tiktok", "TikTok (usuario)"], ["direccion", "Dirección"]]],
   ["Pago", [["banco", "Banco"], ["clabe", "CLABE"], ["beneficiario", "Beneficiario"], ["anticipo_pct", "Anticipo por defecto %", "numeric"]]],
-  ["Condiciones por defecto", [["entrega_texto", "Tiempo de entrega"], ["vigencia_dias", "Vigencia (días)", "numeric"], ["terminos", "Términos y condiciones", "area"]]],
+  ["Condiciones por defecto", [["entrega_texto", "Tiempo de entrega"],
+    ["temporada_alta_meses", "Meses de temporada alta", "", "Números de mes separados por coma (11,12 = noviembre y diciembre). Vacío = sin temporada alta."],
+    ["temporada_alta_dias_extra", "Días extra en temporada alta", "numeric", "El tiempo de entrega sale de cada producto en Odoo (Ventas → Plazo de entrega al cliente: máximo de días hábiles hasta 100 piezas). Se toma el mayor de la cotización y en temporada alta se suman estos días. «Tiempo de entrega» de arriba se usa sin partidas, con más de 100 piezas o con un producto sin plazo."],
+    ["vigencia_dias", "Vigencia (días)", "numeric"], ["terminos", "Términos y condiciones", "area"]]],
   ["Correo", [["correo_cotizacion", "Mensaje del correo de cotización", "area", "Puedes usar {cliente}, {folio}, {total}, {vigencia} y {whatsapp}. Solo se manda a clientes con al menos una compra."],
     ["correo_remitente", "Remitente de los correos (dirección de Odoo)", "email", "Debe ser del dominio de Odoo (p. ej. notifications@kuukum.odoo.com) para no caer en spam."]]],
   ["Acceso", [["usuarios_permitidos", "Correos con acceso (uno por línea)", "area"]]]
@@ -1375,7 +1395,7 @@ const ACT = {
     if (S.draft && (S.draft.cliente.nombre || S.draft.items.length) && !confirm("Ya tienes un borrador en curso. ¿Reemplazarlo?")) return;
     S.draft = newDraft({ uuid: q.uuid, folio: q.folio, rev: revOf(q) + 1, editOf: q.uuid, creadoPor: q.creadoPor,
       cliente: { ...q.cliente }, canal: q.canal, items: q.items.map((i) => ({ ...i })), desc: q.desc, iva: q.iva,
-      anticipoPct: q.anticipoPct, entrega: q.entrega, vigencia: q.vigencia, notas: q.notas, comparativa: !!q.comparativa, step: 2 });
+      anticipoPct: q.anticipoPct, entrega: q.entrega, entregaManual: true, vigencia: q.vigencia, notas: q.notas, comparativa: !!q.comparativa, step: 2 });
     S.newClient = false; saveDraft(); go("/nueva");
   },
   undoRev: (el) => {
@@ -1666,6 +1686,7 @@ document.addEventListener("input", (e) => {
   }
   if (["anticipoPct", "vigencia", "entrega", "notas"].includes(t.id)) {
     S.draft[t.id] = ["anticipoPct", "vigencia"].includes(t.id) ? Number(t.value) || 0 : t.value;
+    if (t.id === "entrega") S.draft.entregaManual = t.value.trim() !== "";
     saveDraft(); updateMini3(); refreshNext();
   }
 });

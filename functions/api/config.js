@@ -11,6 +11,7 @@ export async function onRequestPut({ request, env, data }) {
   for (const k of Object.keys(DEFAULT_CONFIG)) if (k in body) next[k] = body[k];
   next.anticipo_pct = Math.min(100, Math.max(0, Number(next.anticipo_pct) || 0));
   next.vigencia_dias = Math.max(1, Number(next.vigencia_dias) || 15);
+  next.temporada_alta_dias_extra = Math.min(30, Math.max(0, Math.round(Number(next.temporada_alta_dias_extra) || 0)));
   if (String(next.usuarios_permitidos || "").trim()) {
     const list = String(next.usuarios_permitidos).toLowerCase().split(/[\s,;]+/).filter(Boolean);
     if (!list.includes(data.user.email)) return fail("No puedes quitar tu propio correo de la lista de usuarios.");

@@ -1,6 +1,29 @@
 // Cálculos de la cotización. Compartido por la app y por la API (functions).
 export const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 
+// Pedidos de más de estas piezas no llevan plazo automático: se acuerda con el vendedor.
+export const PIEZAS_MAX_PLAZO = 100;
+// Tiempo de entrega de una cotización. Cada producto trae en Odoo su máximo de días hábiles hasta 100 piezas
+// (sale_delay, `dias` en el catálogo); la cotización toma el mayor y, si el mes está en temporada_alta_meses
+// ("11,12" = noviembre y diciembre; vacío = nunca), le suma temporada_alta_dias_extra.
+// Las partidas sin plazo (servicios, envío, renglones libres) no cuentan; se regresan en sinPlazo para avisar.
+// Sin partidas con plazo o con más de 100 piezas en un renglón, regresa el texto general (cfg.entrega_texto)
+// con auto=false para que el vendedor lo confirme.
+// diasDe(item) -> días del producto (0 o undefined si no tiene).
+export function plazoEntrega(cfg = {}, items = [], diasDe = () => 0, fecha = new Date()) {
+  const general = { texto: cfg.entrega_texto || "8 a 10 días hábiles", auto: false };
+  const its = items.filter((i) => Number(i.q) > 0);
+  if (!its.length) return general;
+  if (its.some((i) => Number(i.q) > PIEZAS_MAX_PLAZO)) return { ...general, motivo: `más de ${PIEZAS_MAX_PLAZO} piezas` };
+  const con = [], sinPlazo = [];
+  for (const i of its) { const d = Number(diasDe(i)) || 0; if (d > 0) con.push(d); else sinPlazo.push(i.n || "renglón libre"); }
+  if (!con.length) return { ...general, motivo: "ningún producto tiene plazo en Odoo", sinPlazo };
+  const meses = String(cfg.temporada_alta_meses || "").split(/[^0-9]+/).filter(Boolean).map(Number);
+  const extra = meses.includes(new Date(fecha).getMonth() + 1) ? Math.max(0, Number(cfg.temporada_alta_dias_extra) || 0) : 0;
+  const n = Math.max(...con) + extra;
+  return { texto: `${n} días hábiles`, auto: true, extra, sinPlazo };
+}
+
 export const MARGEN_MAX = 95;
 // Margen de una línea en %, o null si no hay precio. Puede ser negativo (vender bajo costo).
 export function margenLinea(p, c) { p = Number(p) || 0; c = Number(c) || 0; return p > 0 ? ((p - c) / p) * 100 : null; }

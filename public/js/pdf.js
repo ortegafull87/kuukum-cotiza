@@ -133,7 +133,7 @@ export function buildPdf(q, cfg) {
   doc.setTextColor(...navy); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text("Condiciones", M, y); y += 15;
   doc.setFont("helvetica", "normal"); doc.setTextColor(50); doc.setFontSize(9.5);
   const cond = [
-    `Tiempo de entrega: ${q.entrega}, a partir de la aprobación del diseño y el anticipo.`,
+    `Tiempo de entrega: ${q.entrega}, a partir de que se recibe el anticipo y se aprueban el diseño y el mockup.`,
     `Cotización válida por ${q.vigencia} días. Precios sujetos a disponibilidad de tallas y colores.`,
     cfg.terminos, q.notas
   ].filter(Boolean);
