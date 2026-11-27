@@ -406,5 +406,31 @@ async function conToken(path, token, body) {
   ok(ultimo.status === 429, "bot: la llamada 31 en el mismo minuto → 429", ultimo.status);
 }
 
+// 15. Kumi: PDF, marcar enviada y descartar
+{
+  const pdf = await fetch(APP + "/api/bot/cotizaciones/AP-B0001/pdf", { headers: { authorization: "Bearer " + BOT } });
+  const bytes = new Uint8Array(await pdf.arrayBuffer());
+  ok(pdf.status === 200 && pdf.headers.get("content-type") === "application/pdf" && new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-",
+    "bot: el PDF de AP-B0001 empieza con %PDF-", pdf.status);
+  ok(/inline; filename="Cotizacion-AP-B0001\.pdf"/.test(pdf.headers.get("content-disposition") || ""), "bot: PDF inline con nombre", pdf.headers.get("content-disposition"));
+  ok((await fetch(APP + "/api/bot/cotizaciones/AP-L0001/pdf", { headers: { authorization: "Bearer " + BOT } })).status === 404, "bot: folio de otra letra → 404");
+  ok((await fetch(APP + "/api/bot/cotizaciones/AP-B0999/pdf", { headers: { authorization: "Bearer " + BOT } })).status === 404, "bot: folio de Kumi que no existe → 404");
+  const ref = (f) => (state()).then((st) => st["sale.order"].find((o) => o.client_order_ref === f));
+  const e1 = await conToken("bot/cotizaciones/AP-B0001/enviada", BOT, {});
+  ok(e1.status === 200 && (await ref("AP-B0001")).state === "sent", "bot: enviada deja la orden en sent", e1);
+  const e2 = await conToken("bot/cotizaciones/AP-B0001/enviada", BOT, {});
+  ok(e2.status === 200 && (await ref("AP-B0001")).state === "sent", "bot: repetir enviada no la cambia", e2);
+  // Otra cotización para descartar en borrador, y otra confirmada
+  const nueva = await conToken("bot/cotizaciones", BOT, { conversacion: 9010, cliente: { nombre: "PRUEBA KUMI", tel: "442 555 0101" }, partidas: [{ k: "11", cantidad: 12 }] });
+  const d1 = await conToken(`bot/cotizaciones/${nueva.data.folio}/descartar`, BOT, {});
+  const so = await ref(nueva.data.folio);
+  ok(d1.status === 200 && d1.data.estado === "cancel" && so.state === "cancel", "bot: descartar un borrador → cancel", d1);
+  const conf = await conToken("bot/cotizaciones", BOT, { conversacion: 9011, cliente: { nombre: "PRUEBA KUMI", tel: "442 555 0101" }, partidas: [{ k: "11", cantidad: 13 }] });
+  const soConf = await ref(conf.data.folio);
+  await setOdoo("sale.order", soConf.id, { state: "sale" });
+  const d2 = await conToken(`bot/cotizaciones/${conf.data.folio}/descartar`, BOT, {});
+  ok(d2.status === 409 && (await ref(conf.data.folio)).state === "sale", "bot: descartar una confirmada → 409 y no cambia", d2);
+}
+
 console.log(fails ? `\n${fails} prueba(s) fallaron` : "\nTodo bien");
 process.exit(fails ? 1 : 0);

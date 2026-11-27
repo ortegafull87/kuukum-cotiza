@@ -147,6 +147,7 @@ const METHODS = {
     return true;
   },
   action_quotation_sent: (m, b) => { for (const id of b.ids) { const r = rec(m, id); if (r.state !== "draft") err(422, "Only draft orders can be marked as sent directly."); r.state = "sent"; r.write_date = now(); } return true; },
+  action_cancel: (m, b) => { for (const id of b.ids) { const r = rec(m, id); if (r.state === "sale") err(422, "Confirmed orders cannot be cancelled here."); r.state = "cancel"; r.write_date = now(); } return true; },
   action_draft: (m, b) => { for (const id of b.ids) { const r = rec(m, id); if (["cancel", "sent"].includes(r.state)) { r.state = "draft"; r.write_date = now(); } } return true; },
   message_post: (m, b) => b.ids.map((id) => {
     const msg = { id: ++seq.n, model: m, res_id: id, body: b.body, body_is_html: !!b.body_is_html, subject: b.subject || false,
