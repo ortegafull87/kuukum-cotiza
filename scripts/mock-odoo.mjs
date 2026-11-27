@@ -43,7 +43,11 @@ const db = {
     { id: 74, attribute_id: [10, "COLOR"], name: "Rosa Gold", html_color: "#E8B4A0", x_sku_letra: "2" },
     { id: 19, attribute_id: [10, "COLOR"], name: "Fucsia", html_color: "#E0218A", x_sku_letra: false }
   ],
-  "product.pricelist.item": [],
+  // Tramos por volumen de la playera (template 10): 10–49 a $170, 50+ a $160 (sin IVA).
+  "product.pricelist.item": [
+    { id: 1, pricelist_id: [1, "Pública"], applied_on: "1_product", compute_price: "fixed", product_tmpl_id: [10, "Playera Unisex"], min_quantity: 10, fixed_price: 170 },
+    { id: 2, pricelist_id: [1, "Pública"], applied_on: "1_product", compute_price: "fixed", product_tmpl_id: [10, "Playera Unisex"], min_quantity: 50, fixed_price: 160 }
+  ],
   "sale.order": [
     // Pedido confirmado de un contacto hijo de Scouts 12 -> Scouts 12 es cliente cautivo.
     { id: 900, name: "S00900", partner_id: 2, state: "sale", amount_total: 1000, order_line: [] },

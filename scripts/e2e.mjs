@@ -347,5 +347,22 @@ async function conToken(path, token, body) {
   ok(nada.status === 404 && nada.data && /no disponible/i.test(nada.data.error), "ruta del bot fuera de la lista → 404", nada);
 }
 
+// 12. Kumi: búsqueda de productos sin costos ni proveedores; la app sigue viendo proveedores
+{
+  const PROH = ["c", "prov", "costo", "standard_price", "purchase_price", "x_costo_desglose"];
+  const malas = (x, out = []) => { if (Array.isArray(x)) x.forEach((v) => malas(v, out)); else if (x && typeof x === "object")
+    for (const [k, v] of Object.entries(x)) { if (PROH.includes(k)) out.push(k); malas(v, out); } return out; };
+  const r = await conToken("bot/productos?q=gorra&cantidad=5", BOT);
+  ok(r.status === 200 && Array.isArray(r.data.productos) && r.data.productos.length > 0, "bot: buscar «gorra» → 200 con productos", r);
+  ok(r.status === 200 && malas(r.data).length === 0, "bot: sin llaves prohibidas", r.data);
+  ok(r.status === 200 && r.data.productos.every((p) => p.existencia && p.existencia.estado), "bot: cada producto trae existencia.estado", r.data);
+  ok(!JSON.stringify(r.data || {}).match(/Geek Promocionales|Cromografic|A090744/), "bot: sin nombres ni códigos de proveedor");
+  const pl = await conToken("bot/productos?q=PLA-001&cantidad=60", BOT);
+  ok(pl.status === 200 && pl.data.productos[0] && pl.data.productos[0].precio_para_cantidad === 185.6, "bot: playera 60 pzs → tramo de $160 + IVA = $185.60", pl.data);
+  ok((await conToken("bot/productos", BOT)).status === 400, "bot: sin q → 400");
+  const app = await api("catalogo");
+  ok(app.status === 200 && app.data.productos.some((p) => Array.isArray(p.prov) && p.prov.length), "la app (cookie) sigue recibiendo proveedores", app.status);
+}
+
 console.log(fails ? `\n${fails} prueba(s) fallaron` : "\nTodo bien");
 process.exit(fails ? 1 : 0);
