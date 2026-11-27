@@ -88,3 +88,35 @@ npx wrangler pages dev public --port 8788 --persist-to /tmp/kk-kv \
 npm run e2e                            # firma sesión y sellos con SESSION_SECRET/SEAL_SECRET=dev
 ```
 Para abrir la app en el navegador sin Google, crea la cookie `kk_session` con `makeSession({SESSION_SECRET:"dev"}, correo, nombre)` de `lib/core.js`.
+
+## Kumi (bot de WhatsApp)
+Kumi (n8n) cotiza a través de un proxy dentro de esta app. La llave de Odoo nunca sale de Cloudflare: Kumi solo conoce su token.
+
+**Secretos** (Producción y Preview, además de los de arriba):
+```bash
+npx wrangler pages secret put BOT_TOKEN --project-name kuukum-cotiza                 # el de n8n ("Proxy Cotiza Kumi")
+npx wrangler pages secret put FEEDER_TOKEN --project-name kuukum-cotiza              # para quien alimente existencias
+npx wrangler pages secret put BOT_TOKEN --project-name kuukum-cotiza --env preview   # lo mismo para staging
+npx wrangler pages secret put FEEDER_TOKEN --project-name kuukum-cotiza --env preview
+```
+
+**Rutas** (`Authorization: Bearer <token>`; cualquier otra bajo `/api/bot/` responde 404, y los tokens no abren la app):
+
+| Ruta | Token | Qué hace |
+|---|---|---|
+| `GET /api/bot/productos?q=&cantidad=&limite=` | `BOT_TOKEN` | Búsqueda (máx. 10) con precio por tramo con IVA, días de entrega y existencia. Sin costos ni proveedores. |
+| `POST /api/bot/cotizaciones` | `BOT_TOKEN` | Crea la cotización oficial `AP-B####` en borrador, sellada. El servidor recalcula todo. Idempotente por conversación + partidas + cliente. |
+| `GET /api/bot/cotizaciones/<folio>/pdf` | `BOT_TOKEN` | El mismo PDF de la app, generado en el servidor. |
+| `POST /api/bot/cotizaciones/<folio>/enviada` | `BOT_TOKEN` | La marca «Enviada» en Odoo si sigue en borrador. |
+| `POST /api/bot/cotizaciones/<folio>/descartar` | `BOT_TOKEN` | La cancela si no está confirmada. |
+| `POST /api/existencias` | `FEEDER_TOKEN` | Escribe los 5 campos de existencia de proveedor (máx. 500 filas). |
+
+**Límites:** 10 partidas por cotización, total con IVA hasta «Total máximo que Kumi cotiza sola» (Ajustes, $5,000 de inicio), 30 llamadas por minuto por conversación. Las cotizaciones de Kumi no se editan desde la app.
+
+**Campos de existencia en Odoo** (`product.product`): `x_disp_proveedor`, `x_llegada_fecha`, `x_llegada_cantidad`, `x_existencia_actualizada`, `x_existencia_fuente`. Se crean una vez con la llave en `.dev.vars`:
+```bash
+node scripts/odoo-campos-existencia.mjs --dry-run   # dice qué crearía
+node scripts/odoo-campos-existencia.mjs             # los crea (solo los que falten)
+```
+
+**Pruebas:** `npm run test:pdf`, `test:existencias`, `test:bot-productos`, `test:bot-cotizacion`, y la e2e levantando wrangler con `--binding BOT_TOKEN=bot-test --binding FEEDER_TOKEN=feed-test`.
