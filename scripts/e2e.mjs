@@ -383,5 +383,28 @@ async function conToken(path, token, body) {
   ok(sinFuente.status === 400, "existencias: sin fuente → 400", sinFuente.status);
 }
 
+// 14. Kumi: cotización oficial desde el bot
+{
+  const cuerpo = { conversacion: 9001, cliente: { nombre: "PRUEBA KUMI", tel: "442 555 0101" }, partidas: [{ k: "11", cantidad: 10, precio: 1 }] };
+  const ordenesAntes = (await state())["sale.order"].length;
+  const r1 = await conToken("bot/cotizaciones", BOT, cuerpo);
+  ok(r1.status === 200 && r1.data.folio === "AP-B0001", "bot: crear cotización → AP-B0001", r1);
+  ok(r1.status === 200 && r1.data.total === 1740 && r1.data.partidas[0].cantidad === 10 && r1.data.partidas[0].precio === 174 && /\/api\/bot\/cotizaciones\/AP-B0001\/pdf$/.test(r1.data.pdf_url),
+    "bot: respuesta con total, partidas y pdf_url", r1.data);
+  const r2 = await conToken("bot/cotizaciones", BOT, cuerpo);
+  ok(r2.status === 200 && r2.data.folio === "AP-B0001", "bot: el mismo cuerpo regresa el mismo folio", r2.data);
+  const ordenes = (await state())["sale.order"];
+  ok(ordenes.length === ordenesAntes + 1, "bot: una sola orden en Odoo pese al reintento", ordenes.length - ordenesAntes);
+  const so = ordenes.find((o) => o.client_order_ref === "AP-B0001") || ordenes[ordenes.length - 1];
+  const sello = ((String(so.note || "")).match(/Sello ([A-Z0-9-]+)/) || [])[1];
+  const v = await api("verificar?folio=AP-B0001&sello=" + encodeURIComponent(sello || ""));
+  ok(v.status === 200 && v.data.estado === "autentica", "bot: el sello de Kumi verifica en Cotiza", v.data);
+  const caro = await conToken("bot/cotizaciones", BOT, { ...cuerpo, conversacion: 9002, partidas: [{ k: "11", cantidad: 100 }] });
+  ok(caro.status === 422 && caro.data.motivo === "total_maximo", "bot: arriba del máximo → 422 total_maximo", caro);
+  let ultimo = null;
+  for (let i = 0; i < 31; i++) ultimo = await conToken("bot/cotizaciones", BOT, { conversacion: 9003, cliente: { nombre: "X", tel: "1" }, partidas: [{ k: "nada", cantidad: 1 }] });
+  ok(ultimo.status === 429, "bot: la llamada 31 en el mismo minuto → 429", ultimo.status);
+}
+
 console.log(fails ? `\n${fails} prueba(s) fallaron` : "\nTodo bien");
 process.exit(fails ? 1 : 0);

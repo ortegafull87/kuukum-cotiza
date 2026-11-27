@@ -16,7 +16,8 @@
     "deploy": "wrangler pages deploy public --project-name kuukum-cotiza --branch main",
     "test:pdf": "node scripts/test-pdf.mjs",
     "test:existencias": "node scripts/test-existencias.mjs",
-    "test:bot-productos": "node scripts/test-bot-productos.mjs"
+    "test:bot-productos": "node scripts/test-bot-productos.mjs",
+    "test:bot-cotizacion": "node scripts/test-bot-cotizacion.mjs"
   },
   "devDependencies": {
     "driver.js": "^1.10.2",
