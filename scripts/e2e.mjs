@@ -364,5 +364,24 @@ async function conToken(path, token, body) {
   ok(app.status === 200 && app.data.productos.some((p) => Array.isArray(p.prov) && p.prov.length), "la app (cookie) sigue recibiendo proveedores", app.status);
 }
 
+// 13. Existencias: endpoint del alimentador (FEEDER_TOKEN)
+{
+  const r = await conToken("existencias", FEEDER, { fuente: "Prueba e2e", filas: [
+    { sku: "KU-GOR-A2148-NEG", disponible: 12, llegada_fecha: "2026-12-20", llegada_cantidad: 500, list_price: 1 },
+    { sku: "NOEXISTE", disponible: 3 }
+  ] });
+  ok(r.status === 200 && r.data.actualizadas === 1 && JSON.stringify(r.data.no_encontrados) === '["NOEXISTE"]', "existencias: 1 actualizada y NOEXISTE en no_encontrados", r);
+  const g = (await state())["product.product"].find((x) => x.id === 11);
+  const hoy = new Date().toISOString().slice(0, 10);
+  ok(g.x_disp_proveedor === 12 && g.x_llegada_fecha === "2026-12-20" && g.x_llegada_cantidad === 500 && g.x_existencia_fuente === "Prueba e2e",
+    "existencias: la variante tiene los 4 campos", g);
+  ok(String(g.x_existencia_actualizada).startsWith(hoy) && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(g.x_existencia_actualizada), "existencias: x_existencia_actualizada de hoy en formato Odoo", g.x_existencia_actualizada);
+  ok(g.list_price === 150, "existencias: list_price no cambia", g.list_price);
+  const muchas = await conToken("existencias", FEEDER, { fuente: "x", filas: Array.from({ length: 501 }, (_, i) => ({ sku: "S" + i, disponible: 1 })) });
+  ok(muchas.status === 400, "existencias: 501 filas → 400", muchas.status);
+  const sinFuente = await conToken("existencias", FEEDER, { filas: [{ sku: "KU-GOR-A2148-NEG", disponible: 1 }] });
+  ok(sinFuente.status === 400, "existencias: sin fuente → 400", sinFuente.status);
+}
+
 console.log(fails ? `\n${fails} prueba(s) fallaron` : "\nTodo bien");
 process.exit(fails ? 1 : 0);
