@@ -1,5 +1,5 @@
 // Cotización armada por Kumi (lib/bot-cotizacion.js), sin servidor. Uso: npm run test:bot-cotizacion
-import { armarCotizacionBot } from "../lib/bot-cotizacion.js";
+import { armarCotizacionBot, estadoCotizacionBot } from "../lib/bot-cotizacion.js";
 import { precioConIva } from "../lib/bot-productos.js";
 import { calc, precioTramo, plazoEntrega, r2 } from "../public/js/calc.js";
 import { DEFAULT_CONFIG } from "../lib/core.js";
@@ -41,6 +41,16 @@ ok(pide([]).motivo === "partidas", "sin partidas → motivo partidas");
 ok(pide([{ k: "13", cantidad: 1 }]).motivo === "total_maximo", "total 5,000.01 con máximo 5,000 → motivo total_maximo");
 ok(pide([{ k: "11", cantidad: 10 }], { cliente: { nombre: " ", tel: "1" } }).motivo === "cliente", "sin nombre → motivo cliente");
 ok(typeof pide([{ k: "nada", cantidad: 5 }]).error === "string", "el rechazo trae un error legible");
+
+// Estado para la limpieza de archivos de Kumi (GET /api/bot/cotizaciones/<folio>)
+const est = (so, q) => estadoCotizacionBot(so, q, "2026-12-20");
+ok(est({ state: "sale", validity_date: "2026-12-01" }).procede === true, "venta confirmada → procede (aunque ya pasó la vigencia)");
+ok(est({ state: "cancel" }).procede === false, "cancelada (/descartar) → no procede");
+ok(est(null).procede === false && est(null).estado === "eliminada", "eliminada en Odoo → no procede");
+ok(est({ state: "sent", validity_date: "2026-12-14" }).vencida === true && est({ state: "sent", validity_date: "2026-12-14" }).procede === false, "enviada y vencida sin aprobar → no procede");
+ok(est({ state: "draft", validity_date: "2026-12-20" }).procede === null, "vence hoy: sigue abierta");
+ok(est({ state: "sent", validity_date: false }, { fecha: "2026-12-01T18:00:00Z", vigencia: 15 }).vence === "2026-12-16" && est({ state: "sent", validity_date: false }, { fecha: "2026-12-01T18:00:00Z", vigencia: 15 }).vencida,
+  "sin validity_date en Odoo: vence = fecha + vigencia de la cotización");
 
 if (fails) { console.log(`\n${fails} prueba(s) fallaron`); process.exit(1); }
 console.log("\nTodas pasaron");
