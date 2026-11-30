@@ -23,7 +23,7 @@ export async function excedeLimite(env, conversacion) {
   return n > LIMITE_POR_MINUTO;
 }
 
-export async function onRequestPost({ request, env, data }) {
+export async function onRequestPost({ request, env, data, waitUntil }) {
   const body = await request.json().catch(() => null);
   const conversacion = body && String(body.conversacion || "").trim();
   if (!conversacion || !/^\d{1,12}$/.test(conversacion)) return fail("Falta conversacion (id de Chatwoot).", 400);
@@ -39,7 +39,7 @@ export async function onRequestPost({ request, env, data }) {
 
   const { config } = data;
   try {
-    const catalogo = await catalogoBot(env, config, data.log);
+    const catalogo = await catalogoBot(env, config, data.log, waitUntil);
     const r = armarCotizacionBot(catalogo, config, { ...body, conversacion, partidas });
     if (r.error) return json({ error: r.error, motivo: r.motivo }, 422);
     const q = r.q;

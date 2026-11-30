@@ -1,5 +1,6 @@
 // Búsqueda de productos para Kumi (lib/bot-productos.js), sin servidor. Uso: npm run test:bot-productos
-import { buscarParaBot, precioConIva, PROHIBIDAS } from "../lib/bot-productos.js";
+import { buscarParaBot, buscarEnIndice, indiceDeCatalogo, precioConIva, PROHIBIDAS } from "../lib/bot-productos.js";
+import { catalogoBot, BOT_FRESCO_MS, _olvidarMemoriaBot } from "../lib/catalogo.js";
 import { precioTramo, r2 } from "../public/js/calc.js";
 
 let fails = 0;
@@ -65,6 +66,37 @@ const recorre = (x, ruta) => {
 recorre(todo, "r");
 ok(malas.length === 0, "sin llaves prohibidas ni nombres de proveedor" + (malas.length ? ": " + malas.join(", ") : ""));
 ok(["c", "prov", "costo", "standard_price", "purchase_price", "x_costo_desglose"].every((k) => PROHIBIDAS.includes(k)), "PROHIBIDAS trae las 6 llaves de la spec");
+
+// Índice en memoria: misma respuesta que buscarParaBot, y se rehace solo si cambia el catálogo.
+{
+  const cat = { at: "2026-11-30T09:00:00Z", productos };
+  const i1 = indiceDeCatalogo(cat);
+  ok(JSON.stringify(buscarEnIndice(i1, "gorra", 30, ahora, 24, 10)) === JSON.stringify(gorra), "con índice: mismo resultado que buscarParaBot");
+  ok(indiceDeCatalogo({ ...cat }) === i1 && indiceDeCatalogo({ ...cat, at: "2026-11-30T09:10:00Z" }) !== i1, "el índice se reusa con el mismo catálogo y se rehace con uno nuevo");
+  ok(buscarEnIndice(i1, "A090744", 5, ahora, 24, 10).length === 0, "con índice tampoco encuentra por código de proveedor");
+}
+
+// catalogoBot: el guardado no vence; si es viejo se contesta con él y se recarga en segundo plano (una vez).
+{
+  const kv = new Map(), puts = [];
+  const env = { KK: { get: async (k, t) => (kv.has(k) ? (t === "json" ? JSON.parse(kv.get(k)) : kv.get(k)) : null),
+    put: async (k, v, o) => { puts.push([k, o]); kv.set(k, v); } } };
+  const t0 = Date.parse("2026-11-30T10:00:00Z");
+  kv.set("bot:catalogo", JSON.stringify({ at: new Date(t0 - BOT_FRESCO_MS - 60e3).toISOString(), productos }));
+  const tareas = [];
+  _olvidarMemoriaBot();
+  const viejo = await catalogoBot(env, {}, null, (p) => tareas.push(p), t0);
+  ok(viejo.productos.length === productos.length, "catálogo viejo: contesta con él sin esperar a Odoo");
+  ok(tareas.length === 1 && kv.get("bot:catalogo:recargando") === "1", "y deja una sola recarga en segundo plano, con candado");
+  await Promise.allSettled(tareas);   // sin Odoo en la prueba: la recarga falla sin romper nada
+  _olvidarMemoriaBot();
+  await catalogoBot(env, {}, null, (p) => tareas.push(p), t0 + 1000);
+  ok(tareas.length === 1, "con el candado puesto no se recarga otra vez");
+  const n = puts.length;
+  await catalogoBot(env, {}, null, (p) => tareas.push(p), t0 + 2000);
+  ok(puts.length === n, "dentro de 2 minutos sale de memoria, sin leer ni escribir KV");
+  ok(!puts.some(([k, o]) => k === "bot:catalogo" && o && o.expirationTtl), "el catálogo se guarda sin vencimiento");
+}
 
 if (fails) { console.log(`\n${fails} prueba(s) fallaron`); process.exit(1); }
 console.log("\nTodas pasaron");
