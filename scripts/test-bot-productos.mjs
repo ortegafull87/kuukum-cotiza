@@ -57,6 +57,30 @@ ok(slim && slim.precio_para_cantidad === precioConIva(15, true), "precio por can
 ok(bol.filter((p) => /Eco/.test(p.nombre)).length === 2, "cada técnica del mismo producto sigue siendo un resultado aparte (cambia el precio)");
 ok(gorra[0].colores === undefined, "con un solo color no se agrega «colores»");
 
+{ // Como escribe la gente: plurales, género, sinónimos y frases largas.
+  const c = [
+    { k: "p1", id: 1, n: "Playera Gildan. Negro. 100% Algodón. 1/DTF/AN. M - H", p: 1, cat: "Ropa", code: "R-1" },
+    { k: "p2", id: 2, n: "Playera Gildan. Blanca. 100% Algodón. Cuello V. CH-M", p: 1, cat: "Ropa", code: "KU-R-2" },
+    { k: "t1", id: 3, n: "Termo Tower (Azul)", p: 1, cat: "Termos y tazas", code: "T-1" },
+    { k: "t2", id: 4, n: "Taza térmica Candel (Blanco)", p: 1, cat: "Termos y tazas", code: "T-2" },
+    { k: "b1", id: 5, n: "Bolígrafo Slim (Azul)", p: 1, cat: "Bolígrafos", code: "B-1" },
+    { k: "l1", id: 6, n: "Libreta ecológica", p: 1, cat: "Agendas y agendarios", code: "L-1" },
+    { k: "g1", id: 7, n: "Gorra Urban (Gris)", p: 1, cat: "Gorras", code: "G-1" } ];
+  const b = (q) => buscarParaBot(c, q, 5, ahora, 24, 10), ks = (q) => b(q).map((x) => x.k).join();
+  ok(ks("playeras") === ks("playera") && b("playeras").length === 2, "«playeras» = «playera» → " + ks("playeras"));
+  ok(ks("playeras negras") === "p1" && ks("playera negra") === "p1", "«playeras negras» encuentra la «Negro» → " + ks("playeras negras"));
+  ok(b("tazas")[0].k === "t2", "«tazas»: primero las tazas, no los termos → " + ks("tazas"));
+  ok(b("termos")[0].k === "t1" && ks("termo") === "t1,t2", "«termos»: primero los termos; «térmica» no cuenta como termo por el nombre → " + ks("termos"));
+  ok(ks("libretas") === "l1" && ks("LIBRETAS ecológicas") === "l1" && ks("boligrafos") === "b1", "libretas, bolígrafos");
+  ok(ks("plumas") === "b1" && ks("camisetas") === ks("playera") && ks("cachuchas") === "g1", "sinónimos: pluma, camiseta, cachucha");
+  ok(ks("gorra gris") === "g1", "«gris» no se toma como plural");
+  const larga = b("playera algodón blanca cuello redondo");
+  ok(larga[0] && larga[0].k === "p2" && larga[0].no_coincide.join() === "redondo", "frase larga: la más parecida, y dice qué no coincide → " + JSON.stringify(larga[0] && larga[0].no_coincide));
+  ok(b("playeras negras").every((x) => x.no_coincide === undefined), "coincidencia completa: sin «no_coincide»");
+  ok(!b("piñata de unicornio azul").length && !b("custom bar").length && !b("llavero azul").length && !b("azul").every((x) => x.no_coincide), "si el producto no existe, sigue vacío aunque coincida el color");
+  ok(ks("quiero 10 termos personalizados con mi logo").startsWith("t1"), "quita relleno: «quiero 10 termos personalizados con mi logo» → " + ks("quiero 10 termos personalizados con mi logo"));
+  ok(ks("KU-R-2") === "p2", "el SKU exacto sigue igual");
+}
 const malas = [];
 const recorre = (x, ruta) => {
   if (Array.isArray(x)) x.forEach((v, i) => recorre(v, `${ruta}[${i}]`));
