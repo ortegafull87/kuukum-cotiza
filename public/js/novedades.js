@@ -1,11 +1,20 @@
 // Recorridos guiados de novedades (Driver.js, en public/vendor/driver.js). La primera vez que ella llega a la pantalla
 // donde ocurrió un cambio, 1–3 burbujas lo explican; si ya lo vio o lo saltó, no vuelve a salir.
 // Los vistos viven en localStorage (kk_tours) y nunca se borran al reparar ni al actualizar.
-import { ls, logError } from "./store.js?v=0.4.27";
+import { ls, logError } from "./store.js?v=0.4.28";
 
 // Una entrada por cambio visible. El id nunca se reutiliza ni se cambia (es lo que se guarda como "visto").
 // Se conservan las de las últimas ~3 versiones; las más viejas se borran del archivo.
 export const NOVEDADES = [
+  {
+    id: "0.4.28-descuentos",
+    titulo: "Más opciones de descuento",
+    ruta: "#/nueva",
+    pasos: [
+      { el: 'button[data-act="desc"][data-v="3"]', titulo: "Descuentos de 3 %, 8 % y 12 %",
+        texto: "Ahora también puedes dar 3 %, 8 % o 12 % de descuento, además de 5 %, 10 %, 15 % y 20 %. Revisa «Tu ganancia» antes de mandarla: el descuento sale de tu margen." }
+    ]
+  },
   {
     id: "0.4.26-tecnica",
     titulo: "Precio con la técnica incluida",

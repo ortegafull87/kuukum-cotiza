@@ -1,16 +1,16 @@
-import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.4.27";
-import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.4.27";
-import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.4.27";
-import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.4.27";
-import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.4.27";
-import { openScanner, closeScanner } from "./scanner.js?v=0.4.27";
-import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.4.27";
-import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.4.27";
-import { desarmarSku } from "./sku.js?v=0.4.27";
+import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.4.28";
+import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.4.28";
+import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.4.28";
+import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.4.28";
+import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.4.28";
+import { openScanner, closeScanner } from "./scanner.js?v=0.4.28";
+import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.4.28";
+import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.4.28";
+import { desarmarSku } from "./sku.js?v=0.4.28";
 
 const CLIENT_ID = "273765990336-id4d6tq1b77lqq35si9rk66eb94k16h3.apps.googleusercontent.com";
 // Versión: la cambia scripts/bump-version.mjs junto con public/version.json y CACHE de sw.js.
-const APP_VERSION = "0.4.27";
+const APP_VERSION = "0.4.28";
 // Canal por el que llegó el cliente. Los de texto (sin ícono) son buscadores, asistentes de IA y la tienda en línea.
 const CANALES = [["WA", "WhatsApp"], ["IG", "Instagram"], ["FB", "Facebook"], ["TT", "TikTok"],
   ["GO", "Google"], ["GP", "ChatGPT"], ["GE", "Gemini"], ["CL", "Claude"], ["TI", "Tienda"], ["OT", "Otro"]];
@@ -532,7 +532,7 @@ function stepCondiciones() {
   const hintSin = !d.entregaManual && pl.auto && pl.sinPlazo?.length ? ` No cuentan (sin plazo en Odoo): ${esc(pl.sinPlazo.slice(0, 3).map(corto).join(", "))}${pl.sinPlazo.length > 3 ? "…" : ""}.` : "";
   return `
     <div class="card"><h3>Descuento por volumen</h3>
-      <div class="chips wrap">${[0, 5, 10, 15, 20].map((v) => `<button class="chip ${Number(d.desc) === v ? "on" : ""}" data-act="desc" data-v="${v}">${v ? v + "%" : "Sin descuento"}</button>`).join("")}</div>
+      <div class="chips wrap">${[0, 3, 5, 8, 10, 12, 15, 20].map((v) => `<button class="chip ${Number(d.desc) === v ? "on" : ""}" data-act="desc" data-v="${v}">${v ? v + "%" : "Sin descuento"}</button>`).join("")}</div>
     </div>
     <div class="card">
       <label class="toggle"><span>Cotización comparativa<br><span class="small muted">Cada renglón es una opción: no se suman, salen con IVA y no es válida para facturación.</span></span><input type="checkbox" id="comparativa" ${d.comparativa ? "checked" : ""}></label>
