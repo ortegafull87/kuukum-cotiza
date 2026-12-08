@@ -1,11 +1,42 @@
 // Recorridos guiados de novedades (Driver.js, en public/vendor/driver.js). La primera vez que ella llega a la pantalla
 // donde ocurrió un cambio, 1–3 burbujas lo explican; si ya lo vio o lo saltó, no vuelve a salir.
 // Los vistos viven en localStorage (kk_tours) y nunca se borran al reparar ni al actualizar.
-import { ls, logError } from "./store.js?v=0.4.28";
+import { ls, logError } from "./store.js?v=0.4.29";
 
 // Una entrada por cambio visible. El id nunca se reutiliza ni se cambia (es lo que se guarda como "visto").
 // Se conservan las de las últimas ~3 versiones; las más viejas se borran del archivo.
 export const NOVEDADES = [
+  {
+    id: "0.4.29-consulta-ajustes",
+    titulo: "Consultar proveedor",
+    ruta: "#/ajustes",
+    pasos: [
+      { el: "#btn-consulta", titulo: "Consultar proveedor",
+        texto: "Nuevo: busca un producto del proveedor (Promo Opción, Doble Vela…) por SKU, nombre o categoría y ve su costo, cuántas piezas tienen hoy, la foto y tu costo real con la técnica. Es solo para ti: aquí se ven costos, no precios de venta." }
+    ]
+  },
+  {
+    id: "0.4.29-consulta",
+    titulo: "Buscar en proveedores",
+    ruta: "#/consulta",
+    pasos: [
+      { el: "#cs-q", titulo: "Pega el SKU que te llegó",
+        texto: "Por ejemplo GL5010-07 o ANF 065 A. También puedes escribir el nombre («bolígrafo metálico») o la categoría. Sale un renglón por modelo con todos sus colores juntos." }
+    ]
+  },
+  {
+    id: "0.4.29-consulta-modelo",
+    titulo: "Existencias y costo real",
+    ruta: "#/consulta/",
+    pasos: [
+      { el: "#cs-estado", titulo: "Existencias al momento",
+        texto: "Primero ves lo último guardado. Si tiene más de 2 horas, la app le pregunta al proveedor sola (en Doble Vela tarda unos 10 segundos) y mientras tanto puedes seguir viendo. Si el proveedor no responde, se queda el dato anterior con su fecha." },
+      { el: "#cs-stock", titulo: "Cuántas hay",
+        texto: "Disponible, En tránsito (con piezas por llegar y fecha) o Agotado. «Sin dato» quiere decir que no se pudo saber: no es lo mismo que agotado." },
+      { el: "#cs-real", titulo: "Tu costo real",
+        texto: "Elige la técnica y ves la pieza sin IVA más el costo de la técnica en Odoo, sin y con IVA. Si una técnica dice «sin costo», hay que capturar su costo en Odoo." }
+    ]
+  },
   {
     id: "0.4.28-descuentos",
     titulo: "Más opciones de descuento",

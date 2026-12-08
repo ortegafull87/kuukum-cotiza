@@ -1,16 +1,17 @@
-import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.4.28";
-import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.4.28";
-import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.4.28";
-import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.4.28";
-import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.4.28";
-import { openScanner, closeScanner } from "./scanner.js?v=0.4.28";
-import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.4.28";
-import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.4.28";
-import { desarmarSku } from "./sku.js?v=0.4.28";
+import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.4.29";
+import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.4.29";
+import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.4.29";
+import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.4.29";
+import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.4.29";
+import { openScanner, closeScanner } from "./scanner.js?v=0.4.29";
+import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.4.29";
+import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.4.29";
+import { desarmarSku } from "./sku.js?v=0.4.29";
+import { renderConsulta, ACT_CONSULTA, consultaOcupada } from "./consulta.js?v=0.4.29";
 
 const CLIENT_ID = "273765990336-id4d6tq1b77lqq35si9rk66eb94k16h3.apps.googleusercontent.com";
 // Versión: la cambia scripts/bump-version.mjs junto con public/version.json y CACHE de sw.js.
-const APP_VERSION = "0.4.28";
+const APP_VERSION = "0.4.29";
 // Canal por el que llegó el cliente. Los de texto (sin ícono) son buscadores, asistentes de IA y la tienda en línea.
 const CANALES = [["WA", "WhatsApp"], ["IG", "Instagram"], ["FB", "Facebook"], ["TT", "TikTok"],
   ["GO", "Google"], ["GP", "ChatGPT"], ["GE", "Gemini"], ["CL", "Claude"], ["TI", "Tienda"], ["OT", "Otro"]];
@@ -249,8 +250,8 @@ function render() {
   }
   maybeTour(tourOcupado);
 }
-// Nunca interrumpir un envío del Paso 4 con un recorrido.
-const tourOcupado = () => !!S.sending;
+// Nunca interrumpir un envío del Paso 4 ni una consulta que se está actualizando con un recorrido.
+const tourOcupado = () => !!S.sending || consultaOcupada();
 function renderRoute() {
   const r = route();
   closeSheet(); cerrarGuia(); closeScanner(); stopActionsObs();
@@ -267,6 +268,7 @@ function renderRoute() {
   if (r.startsWith("/nueva")) return renderWizard();
   if (r.startsWith("/cotizacion/")) return renderDetail(decodeURIComponent(r.split("/")[2]));
   if (r.startsWith("/ajustes")) return renderSettings();
+  if (r.startsWith("/consulta")) return renderConsulta({ $app, esc, money, toast, I, go }, r);
   if (r.startsWith("/registro")) return renderServerLog();
   if (r.startsWith("/verificar")) return renderVerify(r.split("/").slice(2).map(decodeURIComponent));
   return renderList();
@@ -837,6 +839,10 @@ function renderSettings() {
         <div class="card"><h3>En este teléfono</h3>
           <label class="toggle"><span>Ocultar filtros al escribir en el buscador</span><input type="checkbox" id="ocultarFiltros" ${ls.get("ocultarFiltros", true) ? "checked" : ""}></label>
           <div class="muted small">Solo cambia este teléfono.</div>
+        </div>
+        <div class="card"><h3>Proveedores</h3>
+          <div class="muted small">Busca un producto del proveedor por SKU, nombre o categoría: costo, existencias al momento, foto y costo real con la técnica.</div>
+          <button class="pill soft block" data-act="nav" data-to="/consulta" id="btn-consulta">Consultar proveedor</button>
         </div>
         <div class="card"><h3>Datos</h3>
           <div class="muted small">${S.catalog.length} productos y ${S.clientes.length} clientes guardados en el teléfono.</div>
@@ -1649,6 +1655,8 @@ async function pullRefresh() {
   } catch (e) { toast(e.message || "No se pudo actualizar", 3500); }
   finally { PTR.activo = false; if (route().startsWith("/cotizaciones")) renderList(); }
 }
+
+Object.assign(ACT, ACT_CONSULTA);
 
 // Delegación de eventos
 document.addEventListener("click", (e) => {

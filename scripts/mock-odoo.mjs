@@ -17,12 +17,18 @@ const db = {
   ],
   "product.product": [
     { id: 10, display_name: "Playera Unisex Algodón Blanca M Serigrafía Frente", default_code: "PLA-001", list_price: 180, standard_price: 90, taxes_id: [14], sale_ok: true, active: true, product_tmpl_id: [10, "Playera Unisex"], categ_id: false },
-    { id: 11, display_name: "Gorra Bordada Negra", default_code: "KU-GOR-A2148-NEG", list_price: 150, standard_price: 70, taxes_id: [14], sale_ok: true, active: true, product_tmpl_id: [11, "Gorra Bordada"], categ_id: [15, "Promocionales"], product_template_attribute_value_ids: [60] }
+    { id: 11, display_name: "Gorra Bordada Negra", default_code: "KU-GOR-A2148-NEG", list_price: 150, standard_price: 70, taxes_id: [14], sale_ok: true, active: true, product_tmpl_id: [11, "Gorra Bordada"], categ_id: [15, "Promocionales"], product_template_attribute_value_ids: [60] },
+    // Consulta de proveedores (0.4.29): un producto ya importado de Doble Vela y dos técnicas (servicios). sale_ok false
+    // para no cambiar el catálogo de cotizar que revisa e2e.
+    { id: 12, display_name: "Bolígrafo GL5010 Amarillo", default_code: "KPB1234", list_price: 12, standard_price: 4.93, taxes_id: [14], sale_ok: false, active: true, product_tmpl_id: [12, "Bolígrafo GL5010"], categ_id: false },
+    { id: 13, name: "Personalización · Grabado láser", display_name: "Personalización · Grabado láser", default_code: "SER-LAS", list_price: 8, standard_price: 5, type: "service", sale_ok: false, active: true, product_tmpl_id: [13, "Personalización · Grabado láser"], categ_id: false },
+    { id: 14, name: "Personalización · Láser grande", display_name: "Personalización · Láser grande", default_code: "SER-LAG", list_price: 1, standard_price: 0, type: "service", sale_ok: false, active: true, product_tmpl_id: [14, "Personalización · Láser grande"], categ_id: false }
   ],
   // Códigos de proveedor: uno ligado a la variante (Geek) y otro a todo el producto (Cromografic).
   "product.supplierinfo": [
     { id: 1, partner_id: [83, "Geek Promocionales"], product_id: [11, "Gorra Bordada Negra"], product_tmpl_id: [11, "Gorra Bordada"], product_code: "A090744" },
-    { id: 2, partner_id: [166, "Cromografic"], product_id: false, product_tmpl_id: [11, "Gorra Bordada"], product_code: "1115A" }
+    { id: 2, partner_id: [166, "Cromografic"], product_id: false, product_tmpl_id: [11, "Gorra Bordada"], product_code: "1115A" },
+    { id: 3, partner_id: [200, "Doble Vela"], product_id: [12, "Bolígrafo GL5010 Amarillo"], product_tmpl_id: [12, "Bolígrafo GL5010"], product_code: "GL5010-07" }
   ],
   // Técnica sin variante con precio (como Láser en las plumas) para la gorra.
   "product.template.attribute.value": [
@@ -57,8 +63,22 @@ const rec = (model, id) => db[model].find((r) => r.id === id);
 const commercial = (id) => { let p = rec("res.partner", id); while (p && p.parent_id) p = rec("res.partner", p.parent_id); return p ? p.id : id; };
 const m2o = (model, id) => (id ? [id, (rec(model, id) || {}).name || (rec(model, id) || {}).display_name || ""] : false);
 
+// Dominio de Odoo en notación polaca: "|", "&" y "!" como prefijos; lo demás se une con "&".
 function match(model, r, domain = []) {
-  return domain.every((c) => {
+  let i = 0;
+  const uno = () => {
+    const c = domain[i++];
+    if (c === "|") { const a = uno(), b = uno(); return a || b; }
+    if (c === "&") { const a = uno(), b = uno(); return a && b; }
+    if (c === "!") return !uno();
+    return hoja(model, r, c);
+  };
+  let ok = true;
+  while (i < domain.length) ok = uno() && ok;
+  return ok;
+}
+function hoja(model, r, c) {
+  {
     if (!Array.isArray(c)) return true;
     const [f, op, v] = c;
     const x = Array.isArray(r[f]) ? r[f][0] : r[f];   // many2one [id, nombre] se compara por id, como Odoo
@@ -67,11 +87,12 @@ function match(model, r, domain = []) {
       case "!=": return v === false ? !!x : x !== v;
       case ">": return x > v;
       case "=ilike": return String(x || "").toLowerCase() === String(v).toLowerCase();
+      case "ilike": return String(Array.isArray(r[f]) ? r[f][1] : x || "").toLowerCase().includes(String(v).toLowerCase());
       case "in": return v.includes(x);
       case "child_of": return model === "sale.order" ? commercial(r.partner_id) === commercial(v) : commercial(r.id) === commercial(v);
       default: throw new Error("Operador no simulado: " + op);
     }
-  });
+  }
 }
 function out(model, r, fields) {
   const o = { id: r.id };
