@@ -1,7 +1,7 @@
 // Pruebas de la consulta de proveedores (0.4.29): lógica pura + las 3 rutas y /api/health con Platform, sincronizador,
 // Odoo y KV falsos (sin red). Uso: node scripts/test-consulta.mjs
 import assert from "node:assert/strict";
-import { costoDe, costoReal, edadStock, agruparModelos, cruceOdoo, claveSku, vistaStock, fichaSegura, colorDeVariante } from "../lib/consulta.js";
+import { costoDe, costoReal, edadStock, agruparModelos, cruceOdoo, claveSku, vistaStock, fichaSegura, colorDeVariante, nombreTecnica, avisoDeOdoo } from "../lib/consulta.js";
 import { onRequestGet as buscar } from "../functions/api/consulta/buscar.js";
 import { onRequestGet as modelo } from "../functions/api/consulta/modelo.js";
 import { onRequestPost as refrescar } from "../functions/api/consulta/refrescar.js";
@@ -51,6 +51,12 @@ await t("cruceOdoo: por código de proveedor sin espacios; fila de plantilla usa
   assert.equal(c[claveSku("ANF 065 A")].kp, "KPB0101");
   assert.equal(c[claveSku("ANF 065 N")].kp, "KPB0102");
   assert.equal(c[claveSku("ANF 065 V")], undefined);
+});
+await t("Odoo: nombre de técnica limpio y aviso corto (límite de velocidad, HTML)", () => {
+  assert.equal(nombreTecnica("[KV002] Personalización · Grabado láser chico (hasta 5×5 cm)"), "Grabado láser chico (hasta 5×5 cm)");
+  assert.match(avisoDeOdoo("Odoo product.product.search_read: <html><head><title>Rate limit exceeded</title>"), /ocupado/);
+  const a = avisoDeOdoo("Odoo x: <html><body>" + "z".repeat(400) + "</body></html>");
+  assert.ok(!a.includes("<") && a.length < 170);
 });
 await t("fichaSegura: solo fotos de dominios permitidos por la CSP", () => {
   const f = fichaSegura({ encontrado: true, fotos: [{ url: "https://doblevela.com/images/large/a.jpg" }, { url: "https://evil.example/x.jpg" }, { url: "http://doblevela.com/x.jpg" }] });
@@ -132,6 +138,13 @@ await t("modelo: costo con/sin IVA, stock viejo pide refresco, ya en Odoo, técn
   assert.equal(r.colores.find((c) => c.sku === "GL5010-11").stock.quantity, null);   // sin dato ≠ 0
   assert.equal(r.refrescar, true);
   assert.deepEqual(r.tecnicas.map((x) => x.nombre), ["Grabado láser", "Serigrafía"]);
+});
+await t("modelo: la segunda vez no consulta Odoo (técnicas 1 h y cruce 15 min en KV)", async () => {
+  const n0 = llamadas.filter((x) => x.startsWith("kuukum.odoo.com")).length;
+  const r = await (await modelo(ctx("consulta/modelo?provider=doble-vela&modelo=GL5010"))).json();
+  assert.equal(llamadas.filter((x) => x.startsWith("kuukum.odoo.com")).length, n0);
+  assert.equal(r.colores.find((c) => c.sku === "GL5010-07").odoo.kp, "KPB1234");
+  assert.equal(r.tecnicas.length, 2);
 });
 await t("refrescar: llama al sincronizador con token de Access, guarda la ficha 24 h y relee el stock", async () => {
   syncResp = (b) => {

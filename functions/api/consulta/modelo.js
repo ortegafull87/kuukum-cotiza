@@ -3,7 +3,7 @@
 // Responde rápido (sin ir al proveedor); el teléfono pide /refrescar si el stock está viejo.
 import { json, fail } from "../../../lib/core.js";
 import { odoo } from "../../../lib/odoo.js";
-import { platform, costoDe, vistaStock, colorDeVariante, cruceOdoo, claveSku, CON_CONECTOR, anotarSalud } from "../../../lib/consulta.js";
+import { platform, costoDe, vistaStock, colorDeVariante, cruceOdoo, claveSku, CON_CONECTOR, anotarSalud, nombreTecnica, avisoDeOdoo } from "../../../lib/consulta.js";
 // Fallas de la Platform o del sincronizador responden 424 (no 5xx): Cloudflare puede reemplazar un 502 por su
 // propia página y el teléfono perdería el mensaje (pasó en la primera prueba de la Fase 3).
 
@@ -29,24 +29,35 @@ export async function onRequestGet({ request, env, data }) {
   }
 
   // Odoo: ¿ya está importado? y técnicas con costo. Si Odoo falla, la consulta sigue sin esos datos.
+  // odoo.com limita la velocidad: técnicas guardadas 1 h y el cruce de cada modelo 15 min en el KV.
   let enOdoo = {}, tecnicas = [], avisoOdoo = null;
+  const skus = productos.map((x) => x.sku);
+  const llaveCruce = `odoo-cruce:${provider}:${claveSku(modelo)}`;
   try {
     const call = odoo(env, data.log);
     const raiz = String(productos[0].parentSku || modelo).trim();
-    const [filas, servs] = await Promise.all([
-      call("product.supplierinfo", "search_read", { domain: ["|", ["product_code", "ilike", raiz], ["product_code", "ilike", claveSku(raiz)]],
-        fields: ["product_code", "product_id", "product_tmpl_id"], limit: 300 }),
-      call("product.product", "search_read", { domain: [["type", "=", "service"], ["name", "ilike", "Personalizaci"]],
-        fields: ["id", "display_name", "standard_price"], order: "name", limit: 100 })
-    ]);
-    const vids = filas.map((f) => (Array.isArray(f.product_id) ? f.product_id[0] : f.product_id)).filter(Boolean);
-    const tids = filas.filter((f) => !f.product_id).map((f) => (Array.isArray(f.product_tmpl_id) ? f.product_tmpl_id[0] : f.product_tmpl_id));
-    const variantes = vids.length || tids.length ? await call("product.product", "search_read", {
-      domain: ["|", ["id", "in", vids], ["product_tmpl_id", "in", tids]], fields: ["id", "default_code", "display_name", "product_tmpl_id"], limit: 500 }) : [];
-    enOdoo = cruceOdoo(productos.map((x) => x.sku), filas, variantes);
-    tecnicas = servs.map((s) => ({ id: s.id, nombre: String(s.display_name).replace(/^\s*\[[^\]]*\]\s*/, "").replace(/^\s*Personalizaci[oó]n\s*[·:\-]\s*/i, ""), costo: Number(s.standard_price) || 0 }));
+    tecnicas = await env.KK.get("odoo-tecnicas", "json").catch(() => null);
+    if (!tecnicas) {
+      const servs = await call("product.product", "search_read", { domain: [["type", "=", "service"], ["name", "ilike", "Personalizaci"]],
+        fields: ["id", "display_name", "standard_price"], order: "name", limit: 100 });
+      tecnicas = servs.map((s) => ({ id: s.id, nombre: nombreTecnica(s.display_name), costo: Number(s.standard_price) || 0 }));
+      await env.KK.put("odoo-tecnicas", JSON.stringify(tecnicas), { expirationTtl: 3600 }).catch(() => {});
+    }
+    const guardado = await env.KK.get(llaveCruce, "json").catch(() => null);
+    if (guardado) enOdoo = guardado;
+    else {
+      const filas = await call("product.supplierinfo", "search_read", { domain: ["|", ["product_code", "ilike", raiz], ["product_code", "ilike", claveSku(raiz)]],
+        fields: ["product_code", "product_id", "product_tmpl_id"], limit: 300 });
+      const vids = filas.map((f) => (Array.isArray(f.product_id) ? f.product_id[0] : f.product_id)).filter(Boolean);
+      const tids = filas.filter((f) => !f.product_id).map((f) => (Array.isArray(f.product_tmpl_id) ? f.product_tmpl_id[0] : f.product_tmpl_id));
+      const variantes = vids.length || tids.length ? await call("product.product", "search_read", {
+        domain: ["|", ["id", "in", vids], ["product_tmpl_id", "in", tids]], fields: ["id", "default_code", "display_name", "product_tmpl_id"], limit: 500 }) : [];
+      enOdoo = cruceOdoo(skus, filas, variantes);
+      await env.KK.put(llaveCruce, JSON.stringify(enOdoo), { expirationTtl: 900 }).catch(() => {});
+    }
   } catch (e) {
-    avisoOdoo = "No se pudo revisar Odoo: " + e.message;
+    tecnicas = tecnicas || [];
+    avisoOdoo = avisoDeOdoo(e.message);
   }
 
   const odooUrl = (env.ODOO_URL || "").replace(/\/$/, "");
