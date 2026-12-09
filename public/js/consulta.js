@@ -4,8 +4,8 @@
 // copia local del catálogo de proveedores).
 // Flujo de un modelo: se pinta al instante lo guardado (Platform); si el stock tiene más de 2 h o no hay ficha,
 // se pide al sincronizador en segundo plano ("Actualizando…") sin bloquear. Si falla, queda el dato anterior con su fecha.
-import { api } from "./store.js?v=0.4.29";
-import { maybeTour } from "./novedades.js?v=0.4.29";
+import { api } from "./store.js?v=0.4.30";
+import { maybeTour } from "./novedades.js?v=0.4.30";
 
 let H = null;   // { $app, esc, money, toast, I, go }
 const C = { q: "", res: null, buscando: false, error: "", modelos: new Map(), refrescando: new Set(), errores: new Map(), color: new Map(), tecnica: null };
