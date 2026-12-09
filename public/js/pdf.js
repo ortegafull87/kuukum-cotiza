@@ -1,7 +1,7 @@
 // PDF de la cotización (jsPDF + autotable + qrcode-generator, todo local para funcionar offline).
-import { calc, money, opcionesComparativa } from "./calc.js?v=0.4.30";
-import { formatSeal, folioVisible, cleanSeal } from "./canonical.js?v=0.4.30";
-import { logError } from "./store.js?v=0.4.30";
+import { calc, money, opcionesComparativa } from "./calc.js?v=0.4.31";
+import { formatSeal, folioVisible, cleanSeal } from "./canonical.js?v=0.4.31";
+import { logError } from "./store.js?v=0.4.31";
 
 let logoData = null;
 const ICONOS = ["whatsapp", "telefono", "email", "web", "instagram", "facebook", "tiktok"];
@@ -11,7 +11,7 @@ const toDataUrl = async (url) => {
   return new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
 };
 // Imágenes con ?v= (lo cambia bump-version.mjs): si cambian los íconos, el teléfono no reusa los viejos de su caché.
-const IMG_V = "?v=0.4.30";
+const IMG_V = "?v=0.4.31";
 export async function preloadLogo() {
   if (!logoData) logoData = await toDataUrl("/img/logo.png" + IMG_V);
   await Promise.all(ICONOS.filter((k) => !iconData[k]).map(async (k) => { iconData[k] = await toDataUrl(`/img/redes/${k}.png${IMG_V}`); }));
@@ -25,6 +25,8 @@ const fecha = (d) => new Date(d).toLocaleDateString("es-MX", { day: "numeric", m
 
 // Síncrono a propósito: iOS solo permite compartir si se llama dentro del toque del usuario.
 export function buildPdf(q, cfg) {
+  // Fase 4: nunca sale un PDF con un producto importándose (sin precio).
+  if ((q.items || []).some((i) => i.pend)) throw new Error("Hay productos importándose sin precio todavía");
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 40;

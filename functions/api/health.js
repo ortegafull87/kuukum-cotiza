@@ -3,7 +3,7 @@
 // down = falta configuración básica (cotizar no funcionaría); degraded = la consulta de proveedores falló la última vez.
 import { json, readSession } from "../../lib/core.js";
 
-const VERSION = "0.4.30";
+const VERSION = "0.4.31";
 
 export async function estadoCotiza(env) {
   const checks = {

@@ -376,3 +376,19 @@ html.hoja-abierta, html.hoja-abierta body { overflow: hidden; overscroll-behavio
 .cs-swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: repeating-linear-gradient(45deg, var(--surface), var(--surface) 3px, var(--line) 3px, var(--line) 6px); flex: none; }
 .cs-cnom { flex: 1; display: grid; font-size: 15px; }
 .cs-cst { font-weight: 700; white-space: nowrap; }
+
+/* Importar a Odoo (Fase 4 del sincronizador) */
+.im-barra { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin: 6px 0; }
+.im-barra i { display: block; height: 8px; border-radius: 4px; background: var(--accent); transition: width .4s; }
+#im-card .pill.block, #im-card .linkbtn { margin-top: 8px; }
+.im-color { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.im-color:last-child { border-bottom: 0; }
+.im-color.off { opacity: .6; }
+.im-color select { grid-column: 1 / -1; min-height: var(--tap); }
+.im-color .im-alias { grid-column: 1 / -1; }
+.im-cnom { display: grid; font-size: 15px; }
+.im-cnom .warn { color: var(--warn); }
+.line.pend { border-style: dashed; }
+.line.pend .pmsg { padding: 8px 0; color: var(--muted); }
+.line.pend .pmsg b { color: var(--warn); }
+.line.pend .ldesc b { display: block; font-size: 16px; padding: 4px 0; }

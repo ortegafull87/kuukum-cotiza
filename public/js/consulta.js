@@ -4,8 +4,9 @@
 // copia local del catálogo de proveedores).
 // Flujo de un modelo: se pinta al instante lo guardado (Platform); si el stock tiene más de 2 h o no hay ficha,
 // se pide al sincronizador en segundo plano ("Actualizando…") sin bloquear. Si falla, queda el dato anterior con su fecha.
-import { api } from "./store.js?v=0.4.30";
-import { maybeTour } from "./novedades.js?v=0.4.30";
+import { api } from "./store.js?v=0.4.31";
+import { maybeTour } from "./novedades.js?v=0.4.31";
+import { renderImportar, importarCardHtml, ACT_IMPORTAR, ocupadoImportar } from "./importar.js?v=0.4.31";
 
 let H = null;   // { $app, esc, money, toast, I, go }
 const C = { q: "", res: null, buscando: false, error: "", modelos: new Map(), refrescando: new Set(), errores: new Map(), color: new Map(), tecnica: null };
@@ -59,7 +60,8 @@ export function costoReal(costo, costoTecnica) {
 
 export function renderConsulta(helpers, ruta) {
   H = helpers;
-  const partes = ruta.split("?")[0].split("/").slice(2).map(decodeURIComponent);   // "/consulta/<p>/<m>"
+  const partes = ruta.split("?")[0].split("/").slice(2).map(decodeURIComponent);   // "/consulta/<p>/<m>[/importar]"
+  if (partes.length >= 3 && partes[2] === "importar") return renderImportar(helpers, partes[0], partes[1], C.tecnica);
   if (partes.length >= 2 && partes[0] && partes[1]) return renderModelo(partes[0], partes[1], new URLSearchParams(ruta.split("?")[1] || "").get("sku"));
   return renderBusqueda();
 }
@@ -199,6 +201,8 @@ function pintarModelo(provider, modelo) {
           ${desc ? `<details class="cs-desc"><summary class="small">Descripción</summary><div class="small">${esc(desc)}</div>${specs}</details>` : specs ? `<details class="cs-desc"><summary class="small">Especificaciones</summary>${specs}</details>` : ""}
         </div>
 
+        ${importarCardHtml(provider, modelo, d, sel, H)}
+
         <div class="card" id="cs-costo"><h3>Costo del proveedor</h3>
           ${!costo ? `<div class="muted small">Sin costo publicado.</div>`
             : costo.ivaIncluido === null ? `<div class="kv big"><span>Costo</span><span class="num">${money(costo.tal)}</span></div><div class="notice small">El proveedor no indica si este costo trae IVA.</div>`
@@ -243,10 +247,15 @@ function pintarModelo(provider, modelo) {
 }
 
 // Para app.js: no arrancar un recorrido mientras se actualiza (la pantalla se vuelve a dibujar al terminar).
-export const consultaOcupada = () => C.refrescando.size > 0 || C.buscando;
+export const consultaOcupada = () => C.refrescando.size > 0 || C.buscando || ocupadoImportar();
+// Para importar.js: repinta la tarjeta de importación si ese modelo está en pantalla.
+export function repintarModelo(provider, modelo) {
+  if (location.hash === `#/consulta/${encodeURIComponent(provider)}/${encodeURIComponent(modelo)}` || location.hash.startsWith(`#/consulta/${encodeURIComponent(provider)}/${encodeURIComponent(modelo)}?`)) pintarModelo(provider, modelo);
+}
 
 export const ACT_CONSULTA = {
   csAbrir: (el) => H.go(`/consulta/${encodeURIComponent(el.dataset.p)}/${encodeURIComponent(el.dataset.m)}${el.dataset.sku ? "?sku=" + encodeURIComponent(el.dataset.sku) : ""}`),
   csColor: (el) => { C.color.set(llave(el.dataset.p, el.dataset.m), el.dataset.sku); pintarModelo(el.dataset.p, el.dataset.m); },
-  csRefrescar: (el) => refrescar(el.dataset.p, el.dataset.m)
+  csRefrescar: (el) => refrescar(el.dataset.p, el.dataset.m),
+  ...ACT_IMPORTAR
 };

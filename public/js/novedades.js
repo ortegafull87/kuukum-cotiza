@@ -1,11 +1,51 @@
 // Recorridos guiados de novedades (Driver.js, en public/vendor/driver.js). La primera vez que ella llega a la pantalla
 // donde ocurrió un cambio, 1–3 burbujas lo explican; si ya lo vio o lo saltó, no vuelve a salir.
 // Los vistos viven en localStorage (kk_tours) y nunca se borran al reparar ni al actualizar.
-import { ls, logError } from "./store.js?v=0.4.30";
+import { ls, logError } from "./store.js?v=0.4.31";
 
 // Una entrada por cambio visible. El id nunca se reutiliza ni se cambia (es lo que se guarda como "visto").
 // Se conservan las de las últimas ~3 versiones; las más viejas se borran del archivo.
 export const NOVEDADES = [
+  {
+    id: "0.4.31-importar",
+    titulo: "Importar a Odoo",
+    ruta: "#/consulta/",
+    pasos: [
+      { el: "#im-abrir", titulo: "Importar a Odoo",
+        texto: "Nuevo: si el modelo todavía no está en Odoo, impórtalo desde aquí con todos sus colores, costo, existencias, fotos y precio por defecto. Primero revisas; no se escribe nada hasta que tocas «Importar»." }
+    ]
+  },
+  {
+    id: "0.4.31-importar-revision",
+    titulo: "Revisar antes de importar",
+    ruta: "#/consulta/",
+    pasos: [
+      { el: "#im-colores", titulo: "Cada color y su color de Odoo",
+        texto: "La app propone el color de Odoo (con su letra para el SKU). Si un color no existe o no tiene letra, elige uno parecido o déjalo fuera. Puedes marcar «Recordar» para que la próxima vez salga solo." },
+      { el: "#im-tecnicas", titulo: "Técnicas",
+        texto: "Marca las técnicas con las que se vende; la primera es la que la tienda muestra. Una técnica sin costo en Odoo no se puede elegir (no saldría bien el precio)." },
+      { el: "#im-enviar", titulo: "Importar",
+        texto: "Se crea en Odoo «En revisión»: no sale a la tienda hasta que retoques la descripción y prendas «Pendiente de subir». Tarda menos de un minuto y puedes salir mientras tanto." }
+    ]
+  },
+  {
+    id: "0.4.31-importando",
+    titulo: "Agregar a cotización mientras se importa",
+    ruta: "#/consulta/",
+    pasos: [
+      { el: "#im-agregar", titulo: "Agregar a cotización",
+        texto: "No tienes que esperar: el producto entra a tu cotización como «precio pendiente» y se completa solo con el precio de Odoo cuando termina la importación." }
+    ]
+  },
+  {
+    id: "0.4.31-linea-pendiente",
+    titulo: "Precio pendiente",
+    ruta: "#/nueva",
+    pasos: [
+      { el: "#linea-pend", titulo: "Importando, precio pendiente",
+        texto: "Esta línea toma su precio sola en cuanto Odoo termina. Mientras tanto puedes cambiar las piezas y seguir con la cotización, pero no se puede guardar ni compartir el PDF: así nunca sale una cotización sin precio." }
+    ]
+  },
   {
     id: "0.4.29-consulta-ajustes",
     titulo: "Consultar proveedor",

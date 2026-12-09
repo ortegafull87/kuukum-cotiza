@@ -1,17 +1,18 @@
-import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.4.30";
-import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.4.30";
-import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.4.30";
-import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.4.30";
-import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.4.30";
-import { openScanner, closeScanner } from "./scanner.js?v=0.4.30";
-import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.4.30";
-import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.4.30";
-import { desarmarSku } from "./sku.js?v=0.4.30";
-import { renderConsulta, ACT_CONSULTA, consultaOcupada } from "./consulta.js?v=0.4.30";
+import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.4.31";
+import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.4.31";
+import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.4.31";
+import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.4.31";
+import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.4.31";
+import { openScanner, closeScanner } from "./scanner.js?v=0.4.31";
+import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.4.31";
+import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.4.31";
+import { desarmarSku } from "./sku.js?v=0.4.31";
+import { renderConsulta, ACT_CONSULTA, consultaOcupada, repintarModelo } from "./consulta.js?v=0.4.31";
+import { iniciarImportaciones, importacion, TERMINADA } from "./importar.js?v=0.4.31";
 
 const CLIENT_ID = "273765990336-id4d6tq1b77lqq35si9rk66eb94k16h3.apps.googleusercontent.com";
 // Versión: la cambia scripts/bump-version.mjs junto con public/version.json y CACHE de sw.js.
-const APP_VERSION = "0.4.30";
+const APP_VERSION = "0.4.31";
 // Canal por el que llegó el cliente. Los de texto (sin ícono) son buscadores, asistentes de IA y la tienda en línea.
 const CANALES = [["WA", "WhatsApp"], ["IG", "Instagram"], ["FB", "Facebook"], ["TT", "TikTok"],
   ["GO", "Google"], ["GP", "ChatGPT"], ["GE", "Gemini"], ["CL", "Claude"], ["TI", "Tienda"], ["OT", "Otro"]];
@@ -136,6 +137,77 @@ async function boot() {
   if (!hadUser && navigator.onLine && !route().startsWith("/login")) await refresh();
   render();
   if (hadUser) refresh();
+  // Fase 4: importaciones a Odoo en curso (siguen aunque la app se haya cerrado) y líneas "precio pendiente".
+  if (S.user) iniciarImportaciones({ completar: completarPendientes, alCambiar: alCambiarImportacion, agregar: agregarPendiente });
+}
+
+// ---------- Líneas "importando, precio pendiente" (Fase 4 del sincronizador) ----------
+// Una línea pendiente lleva { pend: { folio, sku (del proveedor), tecnicaId } } y no tiene precio. Mientras exista, el
+// borrador no pasa al paso 4 (no se puede guardar, compartir el PDF, mandar texto ni subir a Odoo). Al terminar la
+// importación se pide a Odoo SOLO ese producto y la línea toma su SKU, costo y el precio del corte según las piezas.
+const claveP = (s) => String(s ?? "").replace(/\s+/g, "").toUpperCase();
+const pendientes = (folio) => (S.draft && S.draft.items ? S.draft.items.filter((i) => i.pend && (!folio || i.pend.folio === folio)) : []);
+function agregarPendiente(info, vista) {
+  if (!S.draft) S.draft = newDraft();
+  if (S.draft.step > 2) { S.draft.step = 2; S.draft.sello = null; }
+  S.draft.items.push({ productId: null, n: info.nombre, q: 1, p: 0, c: 0, pend: { folio: info.folio, sku: info.sku, tecnicaId: info.tecnicaId || null } });
+  saveDraft();
+  toast(S.draft.cliente.nombre ? "Agregado a la cotización en curso (precio pendiente)" : "Agregado a una cotización nueva: elige el cliente", 3000);
+  if (vista && TERMINADA.includes(vista.estado)) completarPendientes(info.folio, vista);
+}
+function alCambiarImportacion(folio) {
+  const imp = importacion(folio);
+  if (imp) repintarModelo(imp.provider, imp.modelo);
+  for (const el of document.querySelectorAll(`.line[data-pend="${folio}"] .pmsg`)) el.innerHTML = pendMsg(S.draft.items[Number(el.closest(".line").dataset.k)]);
+}
+async function completarPendientes(folio, v) {
+  const items = pendientes(folio);
+  if (!items.length || !v) return;
+  if (v.estado === "error") {
+    items.forEach((i) => { i.pend.error = v.error || "La importación falló"; });
+    saveDraft(); if (route() === "/nueva") renderWizard(); return;
+  }
+  if (!TERMINADA.includes(v.estado) || !v.tmplId) return;
+  let cat;
+  try { cat = await api("catalogo?tmpl=" + v.tmplId); }
+  catch (e) { items.forEach((i) => { i.pend.aviso = "Ya está en Odoo; no se pudo leer su precio todavía. Se reintenta al actualizar el catálogo."; }); saveDraft(); return; }
+  const rows = enrich(cat.productos || []);
+  S.catalog = [...S.catalog.filter((x) => !rows.some((r) => r.k === x.k)), ...rows];
+  const guardado = ls.get("catalog", null);
+  if (guardado && Array.isArray(guardado.productos)) { guardado.productos = [...guardado.productos.filter((x) => !(cat.productos || []).some((r) => r.k === x.k)), ...(cat.productos || [])]; ls.set("catalog", guardado); }
+  let listos = 0;
+  for (const it of pendientes(folio)) {
+    const vv = (v.variantes || []).find((x) => claveP(x.sku) === claveP(it.pend.sku));
+    if (!vv) { it.pend.error = "Ese color no quedó en Odoo"; continue; }
+    const row = rows.find((r) => r.k === `${vv.id}-tec${it.pend.tecnicaId}`) || rows.find((r) => r.id === vv.id);
+    if (!row) { it.pend.error = "Quedó en Odoo pero sin precio en la lista (revisa la plantilla de márgenes)"; continue; }
+    Object.assign(it, { productId: row.id, sku: row.code || null, n: row.n, c: row.c, p: row.p, ...(row.t ? { t: row.t, min: row.min || null } : {}) });
+    delete it.pend; aplicaTramo(it); listos++;
+  }
+  saveDraft();
+  if (route() === "/nueva") renderWizard();
+  if (listos) toast(listos === 1 ? "La línea importada ya tiene precio" : `${listos} líneas importadas ya tienen precio`, 3000);
+}
+function pendMsg(it) {
+  if (!it || !it.pend) return "";
+  if (it.pend.error) return `<div class="notice small">No se pudo completar: ${esc(it.pend.error)}</div>
+    <div class="lacts"><button class="link-del" data-act="delLine">Quitar</button><button class="pill soft" data-act="pendLibre">Convertir en renglón libre</button></div>`;
+  const v = (importacion(it.pend.folio) || {}).vista;
+  return `<span class="spinner" aria-hidden="true"></span> Importando a Odoo${v ? ` · ${esc(v.pasoNombre)} (${v.avance}%)` : ""} · <b>precio pendiente</b>${it.pend.aviso ? `<div class="small">${esc(it.pend.aviso)}</div>` : ""}`;
+}
+function pendCard(it, k) {
+  return `
+    <div class="line pend" data-k="${k}" data-pend="${esc(it.pend.folio)}" id="${k === S.draft.items.findIndex((x) => x.pend) ? "linea-pend" : ""}">
+      <div class="ldesc"><span>Descripción</span><b>${esc(it.n)}</b></div>
+      <div class="lrow"><span>Cantidad</span>
+        <div class="stepper">
+          <button data-act="qty" data-d="-1" aria-label="Menos">${I.minus}</button>
+          <input data-f="q" inputmode="numeric" enterkeyhint="next" value="${it.q}" aria-label="Cantidad">
+          <button data-act="qty" data-d="1" aria-label="Más">${I.plus}</button>
+        </div></div>
+      <div class="pmsg small">${pendMsg(it)}</div>
+      ${it.pend.error ? "" : `<div class="lacts"><button class="link-del" data-act="delLine">Quitar</button><span></span><span></span></div>`}
+    </div>`;
 }
 
 // ---------- Estado en Odoo ----------
@@ -335,10 +407,15 @@ function stepIssue(n, d = S.draft) {
       const nom = corto(i.n);
       if (!nom) return `Escribe la descripción de la partida ${k + 1}`;
       if (!(Number(i.q) > 0)) return `La cantidad de «${nom}» debe ser mayor a 0`;
-      if (!(Number(i.p) > 0) && !i.arte) return `Falta el precio de «${nom}»`;
+      if (!(Number(i.p) > 0) && !i.arte && !i.pend) return `Falta el precio de «${nom}»`;
     }
   }
   if (n === 3 && !(Number(d.anticipoPct) >= 0 && Number(d.anticipoPct) <= 100)) return "El anticipo debe estar entre 0 y 100%";
+  if (n >= 2 && d.items.some((i) => i.pend)) {
+    if (n === 2) return "";
+    const p = d.items.find((i) => i.pend);
+    return p.pend.error ? `Quita o convierte en renglón libre «${corto(p.n)}»` : `Espera a que «${corto(p.n)}» tenga precio (se está importando)`;
+  }
   return "";
 }
 const stepValid = (n, d = S.draft) => !stepIssue(n, d);
@@ -441,6 +518,7 @@ function stepProductos() {
     ${d.items.length ? `<div class="card" id="mini">${miniTotals()}</div>` : ""}`;
 }
 function lineCard(it, k) {
+  if (it.pend) return pendCard(it, k);
   const aviso = lineAviso(it);
   return `
     <div class="line ${Number(it.p) > 0 || it.arte ? "" : "warn"}" data-k="${k}">
@@ -1237,7 +1315,7 @@ const ACT = {
   },
   step: (el) => {
     const to = Number(el.dataset.to), d = S.draft;
-    if (to > d.step && !stepValid(d.step)) return;
+    if (to > d.step && [...Array(to - d.step).keys()].some((i) => !stepValid(d.step + i))) return;
     if (d.step === 2 && to === 3 && !d.items.some((i) => i.arte) && arteProd()) return openArte();
     if (to < 4) d.sello = null;
     d.step = to; saveDraft(); S.newClient = false; document.getElementById("toast").hidden = true; renderWizard(); window.scrollTo(0, 0);
@@ -1340,11 +1418,17 @@ const ACT = {
   conv: (el) => openConvertir(el.dataset.uuid),
   arteSi: () => agregaArte(parseMoney(document.getElementById("arteval").value)),
   arteNo: () => agregaArte(0),
+  pendLibre: (el) => {
+    const it = S.draft.items[Number(el.closest(".line").dataset.k)];
+    delete it.pend; Object.assign(it, { productId: null, p: 0, c: 0 }); saveDraft(); renderWizard();
+    toast("Ahora es un renglón libre: pon tu costo y el precio a mano", 3000);
+  },
   delLine: (el) => { S.draft.items.splice(Number(el.closest(".line").dataset.k), 1); saveDraft(); renderWizard(); },
   desc: (el) => { S.draft.desc = Number(el.dataset.v); saveDraft(); document.querySelectorAll('[data-act="desc"]').forEach((b) => b.classList.toggle("on", Number(b.dataset.v) === S.draft.desc)); updateMini3(); },
   finish: (el) => {
     const d = S.draft;
     if (!d) return;                                     // doble toque: ya se guardó
+    if (d.items.some((i) => i.pend)) return toast("Hay productos importándose: espera a que tengan precio para guardar o enviar.", 3500);
     if (!d.sello) return toast("Espera a que se genere el sello");
     if (el.dataset.loading) return;
     const send = el.dataset.send === "1";
@@ -1585,7 +1669,7 @@ async function sendReport() {
 function updateLine(k) {
   const it = S.draft.items[k];
   const line = document.querySelector(`.line[data-k="${k}"]`);
-  if (line) {
+  if (line && !it.pend) {
     line.querySelector(".lf").innerHTML = lineFoot(it);
     line.classList.toggle("warn", !(Number(it.p) > 0) && !it.arte);
     // Nunca reescribir el campo en el que ella está escribiendo; solo el otro (precio o %).

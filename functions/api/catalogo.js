@@ -1,7 +1,7 @@
 import { json, fail } from "../../lib/core.js";
 import { odoo } from "../../lib/odoo.js";
 import { indexarProveedores } from "../../lib/proveedores.js";
-import { sumarTramos, nombreTecnica, reglasTecnica } from "../../lib/precios.js";
+import { sumarTramos, nombreTecnica, reglasTecnica, tramosDeReglas } from "../../lib/precios.js";
 
 // Regla de Kuu Kum para personalizaciones (técnicas como Láser): precio = costo de la técnica + 25 %.
 // En Odoo el extra de la técnica guarda el PRECIO; el costo se saca de aquí para que el margen salga bien.
@@ -14,11 +14,13 @@ const m2oId = (v) => (Array.isArray(v) ? v[0] : v) || null;
 // Además, por cada técnica de personalización con precio (atributo "no crea variantes" con extra > 0, p. ej. Láser
 // en las plumas) se agrega una opción "<producto> · <técnica>" con el precio y el costo de la técnica sumados.
 // Las técnicas con extra en 0 no se ofrecen: así no se cotiza una personalización sin cobrarla.
-export async function onRequestGet({ env, data }) {
+// ?tmpl=<id>: solo ese producto (Fase 4: completar una línea "importando, precio pendiente" sin bajar todo el catálogo).
+export async function onRequestGet({ request, env, data }) {
   try {
     const call = odoo(env, data.log);
+    const tmplSolo = request ? Number(new URL(request.url).searchParams.get("tmpl")) || null : null;
     const rows = await call("product.product", "search_read", {
-      domain: [["sale_ok", "=", true], ["active", "=", true]],
+      domain: [["sale_ok", "=", true], ["active", "=", true], ...(tmplSolo ? [["product_tmpl_id", "=", tmplSolo]] : [])],
       fields: ["id", "display_name", "default_code", "x_sku_anterior", "list_price", "standard_price", "taxes_id", "product_tmpl_id", "categ_id", "product_template_attribute_value_ids", "sale_delay"],
       limit: 2000
     });
@@ -38,27 +40,28 @@ export async function onRequestGet({ env, data }) {
         tecnicas.get(tid).push({ ptav: t.id, n: String(t.name).trim(), extra: Number(t.price_extra) || 0 });
       }
     }
-    // Tramos por volumen (lista de precios de Odoo, regla fija por producto): el precio ya incluye el logo.
+    // Tramos por volumen (lista de precios de Odoo, reglas del producto): el precio ya incluye el logo.
+    // Reglas fijas (capturadas) y, desde la Fase 4, reglas de fórmula sobre costo (productos importados de proveedor:
+    // margen por corte). La fórmula depende del costo de cada variante, por eso los rangos se arman por renglón.
     // Si un producto tiene tramos, su precio depende de las piezas y no se ofrecen técnicas aparte.
-    const tramos = new Map();   // template -> [[piezas mínimas, precio sin IVA], ...] de menor a mayor
-    if (tmplIds.length) {
-      const items = await call("product.pricelist.item", "search_read", {
-        domain: [["pricelist_id", "=", Number(data.config.pricelist_id) || 1], ["applied_on", "=", "1_product"],
-          ["compute_price", "=", "fixed"], ["product_tmpl_id", "in", tmplIds]],
-        fields: ["product_tmpl_id", "min_quantity", "fixed_price"],
-        limit: 5000
-      });
-      for (const it of items) {
-        const tid = m2oId(it.product_tmpl_id);
-        if (!tramos.has(tid)) tramos.set(tid, []);
-        tramos.get(tid).push([Number(it.min_quantity) || 0, r2(it.fixed_price)]);
-      }
-      for (const t of tramos.values()) t.sort((a, b) => a[0] - b[0]);
+    const CAMPOS_REGLA = ["product_tmpl_id", "min_quantity", "compute_price", "fixed_price", "base", "price_discount", "price_markup",
+      "price_surcharge", "price_round", "price_min_margin", "price_max_margin"];
+    const reglasDe = new Map();   // template -> reglas del producto (fijas y fórmula)
+    const leerReglas = async (ids) => (ids.length ? call("product.pricelist.item", "search_read", {
+      domain: [["pricelist_id", "=", Number(data.config.pricelist_id) || 1], ["applied_on", "=", "1_product"],
+        ["compute_price", "in", ["fixed", "formula"]], ["product_tmpl_id", "in", ids]],
+      fields: CAMPOS_REGLA, limit: 5000
+    }) : []);
+    for (const it of await leerReglas(tmplIds)) {
+      const tid = m2oId(it.product_tmpl_id);
+      if (!reglasDe.has(tid)) reglasDe.set(tid, []);
+      reglasDe.get(tid).push(it);
     }
+    const tramosDe = (tid, costo) => tramosDeReglas(reglasDe.get(tid), costo);
     // Precio pieza + técnica (casilla x_precio_desglose): los tramos del producto son solo la pieza. Se ofrece una
     // opción por técnica vendible de x_tecnica_ids con los tramos ya sumados (sin IVA), y no la pieza sola, para que
     // nunca se cotice sin la técnica. Si algo falla, el producto queda con sus tramos como antes.
-    const opcionesTec = new Map();   // template -> [{ s: id del servicio, n: nombre público, t: [[mín, total]] }]
+    const opcionesTec = new Map();   // template -> [{ s: id del servicio, n: nombre público, tec: [[mín, precio técnica]] }]
     if (tmplIds.length) {
       try {
         const tmpls = await call("product.template", "search_read", {
@@ -66,23 +69,19 @@ export async function onRequestGet({ env, data }) {
         });
         const servIds = [...new Set(tmpls.flatMap((t) => t.x_tecnica_ids || []))];
         const servs = servIds.length ? await call("product.template", "search_read", {
-          domain: [["id", "in", servIds], ["sale_ok", "=", true]], fields: ["id", "name", "description_sale", "list_price"], limit: 500
+          domain: [["id", "in", servIds], ["sale_ok", "=", true]], fields: ["id", "name", "description_sale", "list_price", "standard_price"], limit: 500
         }) : [];
-        const reglas = servs.length ? await call("product.pricelist.item", "search_read", {
-          domain: [["pricelist_id", "=", Number(data.config.pricelist_id) || 1], ["applied_on", "=", "1_product"],
-            ["compute_price", "=", "fixed"], ["product_tmpl_id", "in", servs.map((x) => x.id)]],
-          fields: ["product_tmpl_id", "min_quantity", "fixed_price"], limit: 2000
-        }) : [];
+        const reglasServ = new Map();
+        for (const it of await leerReglas(servs.map((x) => x.id))) {
+          const tid = m2oId(it.product_tmpl_id);
+          if (!reglasServ.has(tid)) reglasServ.set(tid, []);
+          reglasServ.get(tid).push(it);
+        }
         for (const t of tmpls) {
-          const pieza = tramos.get(t.id) || [];
-          const ops = [];
           // En el orden de las técnicas del producto en Odoo (la primera es la que la tienda muestra elegida).
-          for (const sv of (t.x_tecnica_ids || []).map((id) => servs.find((x) => x.id === id)).filter(Boolean)) {
-            const rs = reglas.filter((r) => m2oId(r.product_tmpl_id) === sv.id).map((r) => [Number(r.min_quantity) || 0, r2(r.fixed_price)]);
-            const tt = sumarTramos(pieza, reglasTecnica(rs, sv.list_price));
-            if (tt.length) ops.push({ s: sv.id, n: nombreTecnica(sv.name, sv.description_sale), t: tt });
-          }
-          // Con la casilla los tramos son solo la pieza: sin técnica con precio no se ofrece (va a "revisar").
+          const ops = (t.x_tecnica_ids || []).map((id) => servs.find((x) => x.id === id)).filter(Boolean)
+            .map((sv) => ({ s: sv.id, n: nombreTecnica(sv.name, sv.description_sale),
+              tec: reglasTecnica(tramosDeReglas(reglasServ.get(sv.id), sv.standard_price), sv.list_price) }));
           opcionesTec.set(t.id, ops);
         }
       } catch (e) {
@@ -156,7 +155,9 @@ export async function onRequestGet({ env, data }) {
       if (p <= 1 || (c > 0 && p / c > 20)) { revisar.push({ id: r.id, n: nombre, p, c }); continue; }
       const iva = (r.taxes_id || []).length > 0;
       const code = r.default_code || undefined;
-      const ops = opcionesTec.get(m2oId(r.product_tmpl_id));
+      const opsTec = opcionesTec.get(m2oId(r.product_tmpl_id));
+      // Con la casilla los tramos son solo la pieza (con el costo de ESTA variante si son fórmula).
+      const ops = opsTec && opsTec.map((o) => ({ s: o.s, n: o.n, t: sumarTramos(tramosDe(m2oId(r.product_tmpl_id), c), o.tec) })).filter((o) => o.t.length);
       if (ops && !ops.length) { revisar.push({ id: r.id, n: nombre, p, c, motivo: "Precio pieza + técnica sin técnica con precio de venta" }); continue; }
       if (ops) {
         const ex = extras(r);
@@ -165,7 +166,7 @@ export async function onRequestGet({ env, data }) {
         }
         continue;
       }
-      const tr = tramos.get(m2oId(r.product_tmpl_id));
+      const tr = tramosDe(m2oId(r.product_tmpl_id), c);
       if (tr && tr.length) {
         out.push({ k: String(r.id), id: r.id, n: nombre, p, c, iva, code, t: tr, min: tr[0][0] || undefined, ...extras(r) });
         continue;
