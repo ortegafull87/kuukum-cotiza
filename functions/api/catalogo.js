@@ -21,7 +21,7 @@ export async function onRequestGet({ request, env, data }) {
     const tmplSolo = request ? Number(new URL(request.url).searchParams.get("tmpl")) || null : null;
     const rows = await call("product.product", "search_read", {
       domain: [["sale_ok", "=", true], ["active", "=", true], ...(tmplSolo ? [["product_tmpl_id", "=", tmplSolo]] : [])],
-      fields: ["id", "display_name", "default_code", "x_sku_anterior", "list_price", "standard_price", "taxes_id", "product_tmpl_id", "categ_id", "product_template_attribute_value_ids", "sale_delay"],
+      fields: ["id", "display_name", "default_code", "x_sku_anterior", "list_price", "standard_price", "taxes_id", "product_tmpl_id", "categ_id", "product_template_attribute_value_ids", "sale_delay", "x_prov_costo_centavos"],
       limit: 2000
     });
     const skip = new Set(String(data.config.excluir_codigos || "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean));
@@ -81,7 +81,7 @@ export async function onRequestGet({ request, env, data }) {
           // En el orden de las técnicas del producto en Odoo (la primera es la que la tienda muestra elegida).
           const ops = (t.x_tecnica_ids || []).map((id) => servs.find((x) => x.id === id)).filter(Boolean)
             .map((sv) => ({ s: sv.id, n: nombreTecnica(sv.name, sv.description_sale),
-              tec: reglasTecnica(tramosDeReglas(reglasServ.get(sv.id), sv.standard_price), sv.list_price) }));
+              tec: reglasTecnica(tramosDeReglas(reglasServ.get(sv.id), sv.standard_price), sv.list_price), costo: Number(sv.standard_price) || 0 }));
           opcionesTec.set(t.id, ops);
         }
       } catch (e) {
@@ -157,12 +157,15 @@ export async function onRequestGet({ request, env, data }) {
       const code = r.default_code || undefined;
       const opsTec = opcionesTec.get(m2oId(r.product_tmpl_id));
       // Con la casilla los tramos son solo la pieza (con el costo de ESTA variante si son fórmula).
-      const ops = opsTec && opsTec.map((o) => ({ s: o.s, n: o.n, t: sumarTramos(tramosDe(m2oId(r.product_tmpl_id), c), o.tec) })).filter((o) => o.t.length);
+      // Productos del sincronizador (x_prov_costo_centavos): su costo en Odoo es solo la pieza; el costo de la línea
+      // suma la técnica para que "Tu ganancia" salga igual que en los de siempre (allá geek-sync ya la suma al costo).
+      const sinc = !!r.x_prov_costo_centavos;
+      const ops = opsTec && opsTec.map((o) => ({ s: o.s, n: o.n, costo: o.costo, t: sumarTramos(tramosDe(m2oId(r.product_tmpl_id), c), o.tec) })).filter((o) => o.t.length);
       if (ops && !ops.length) { revisar.push({ id: r.id, n: nombre, p, c, motivo: "Precio pieza + técnica sin técnica con precio de venta" }); continue; }
       if (ops) {
         const ex = extras(r);
         for (const o of ops) {
-          out.push({ k: `${r.id}-tec${o.s}`, id: r.id, n: `${nombre} · ${o.n}`, p: o.t[0][1], c, iva, code, t: o.t, min: o.t[0][0] || undefined, ...ex });
+          out.push({ k: `${r.id}-tec${o.s}`, id: r.id, n: `${nombre} · ${o.n}`, p: o.t[0][1], c: sinc ? r2(c + o.costo) : c, iva, code, t: o.t, min: o.t[0][0] || undefined, ...ex });
         }
         continue;
       }
