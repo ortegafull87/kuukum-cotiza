@@ -6,7 +6,7 @@ import { onRequestGet as buscar } from "../functions/api/consulta/buscar.js";
 import { onRequestGet as modelo } from "../functions/api/consulta/modelo.js";
 import { onRequestPost as refrescar } from "../functions/api/consulta/refrescar.js";
 import { onRequest as health } from "../functions/api/health.js";
-import { costoReal as costoRealCliente, varianteFicha, hace } from "../public/js/consulta.js";
+import { costoReal as costoRealCliente, varianteFicha, nombreColor, hace } from "../public/js/consulta.js";
 
 let n = 0;
 const t = async (nombre, fn) => { await fn(); n++; console.log("ok  " + nombre); };
@@ -61,6 +61,8 @@ await t("cliente: color de variante, ficha por código de color y tiempo", () =>
   const fi = { variantes: [{ sku: "A020030", color: "Amarillo", hex: "#ff0", codigoColor: "07" }, { sku: "A020035", color: "Azul marino", hex: "#002", codigoColor: null }] };
   assert.equal(varianteFicha(fi, { sku: "GL5010-07", color: "AMARILLO" }).sku, "A020030");
   assert.equal(varianteFicha(fi, { sku: "GL5010-11", color: "AZUL MARINO" }).sku, "A020035");
+  assert.equal(nombreColor({ variantes: [{ sku: "ANF 065 A", color: "Azul", hex: "#00f" }] }, { sku: "ANF 065 A", color: "ANF 065 A" }), "Azul");
+  assert.equal(nombreColor(null, { sku: "X-1", color: null }), "X-1");
   assert.equal(hace(null), "nunca revisado"); assert.equal(hace(3 * 3600), "hace 3 h");
 });
 
@@ -100,7 +102,7 @@ globalThis.fetch = async (url, init = {}) => {
     const b = JSON.parse(init.body || "{}");
     if (u.pathname.endsWith("product.supplierinfo/search_read")) return j([{ product_code: "GL5010-07", product_id: [77, "x"], product_tmpl_id: [70, "t"] }]);
     if (u.pathname.endsWith("product.product/search_read") && JSON.stringify(b.domain).includes("service"))
-      return j([{ id: 501, display_name: "Personalización · Grabado láser", standard_price: 5 }, { id: 502, display_name: "Personalización · Serigrafía", standard_price: 0 }]);
+      return j([{ id: 501, display_name: "[KV002] Personalización · Grabado láser", standard_price: 5 }, { id: 502, display_name: "Personalización · Serigrafía", standard_price: 0 }]);
     if (u.pathname.endsWith("product.product/search_read")) return j([{ id: 77, default_code: "KPB1234", display_name: "Bolígrafo Zeta Amarillo", product_tmpl_id: [70, "t"] }]);
   }
   throw new Error("fetch inesperado " + url);

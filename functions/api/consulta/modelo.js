@@ -44,7 +44,7 @@ export async function onRequestGet({ request, env, data }) {
     const variantes = vids.length || tids.length ? await call("product.product", "search_read", {
       domain: ["|", ["id", "in", vids], ["product_tmpl_id", "in", tids]], fields: ["id", "default_code", "display_name", "product_tmpl_id"], limit: 500 }) : [];
     enOdoo = cruceOdoo(productos.map((x) => x.sku), filas, variantes);
-    tecnicas = servs.map((s) => ({ id: s.id, nombre: String(s.display_name).replace(/^\s*Personalizaci[oó]n\s*[·:\-]\s*/i, ""), costo: Number(s.standard_price) || 0 }));
+    tecnicas = servs.map((s) => ({ id: s.id, nombre: String(s.display_name).replace(/^\s*\[[^\]]*\]\s*/, "").replace(/^\s*Personalizaci[oó]n\s*[·:\-]\s*/i, ""), costo: Number(s.standard_price) || 0 }));
   } catch (e) {
     avisoOdoo = "No se pudo revisar Odoo: " + e.message;
   }

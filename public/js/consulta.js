@@ -44,6 +44,12 @@ function fotoDe(ficha, c) {
   return (propia || ficha.fotos[0]).url;
 }
 
+// Nombre del color: el de la ficha del proveedor si lo trae (Promo Opción publica "ANF 065 A" como variante).
+export function nombreColor(ficha, c) {
+  const v = varianteFicha(ficha, c);
+  return (v && v.color) || c.color || c.sku;
+}
+
 // Costo real = pieza sin IVA + técnica (costo en Odoo, sin IVA). Igual que lib/consulta.js costoReal.
 export function costoReal(costo, costoTecnica) {
   if (!costo || costo.sinIva === null || !(Number(costoTecnica) > 0)) return null;
@@ -185,7 +191,7 @@ function pintarModelo(provider, modelo) {
           <div class="cs-nombre">${esc((ficha && ficha.nombre) || sel.nombre)}</div>
           <div class="kv small"><span class="muted">SKU proveedor</span><span class="num">${esc(sel.sku)}</span></div>
           <div class="kv small"><span class="muted">Proveedor</span><span>${esc(provNombre(provider))}</span></div>
-          ${sel.color ? `<div class="kv small"><span class="muted">Color</span><span>${esc(sel.color)}</span></div>` : ""}
+          ${nombreColor(ficha, sel) !== sel.sku ? `<div class="kv small"><span class="muted">Color</span><span>${esc(nombreColor(ficha, sel))}</span></div>` : ""}
           ${sel.categoria ? `<div class="kv small"><span class="muted">Categoría</span><span>${esc(sel.categoria)}</span></div>` : ""}
           <div id="cs-odoo" class="cs-odoo small">${sel.odoo
             ? `Ya en Odoo como <b class="num">${esc(sel.odoo.kp || sel.odoo.nombre || "sin SKU")}</b> <a class="linkbtn" href="${esc(sel.odoo.url)}" target="_blank" rel="noopener">Abrir</a>`
@@ -223,7 +229,7 @@ function pintarModelo(provider, modelo) {
             const v = varianteFicha(ficha, c);
             return `<button class="cs-color ${c === sel ? "on" : ""}" data-act="csColor" data-p="${esc(provider)}" data-m="${esc(modelo)}" data-sku="${esc(c.sku)}">
               <span class="cs-swatch" style="${v && /^#?[0-9a-f]{3,8}$/i.test(v.hex || "") ? "background:" + (v.hex.startsWith("#") ? v.hex : "#" + v.hex) : ""}"></span>
-              <span class="cs-cnom">${esc(c.color || c.sku)}<span class="muted small num">${esc(c.sku)}</span></span>
+              <span class="cs-cnom">${esc(nombreColor(ficha, c))}<span class="muted small num">${esc(c.sku)}</span></span>
               <span class="cs-cst ${CLASE[c.stock.status] || "neutral"} small">${c.stock.quantity ? num(c.stock.quantity) : ESTADO[c.stock.status] || "Sin dato"}</span>
             </button>`;
           }).join("")}</div></div>` : ""}
