@@ -2,6 +2,8 @@
 // Solo lectura con la llave de Cotiza (prices:read + stock:read). No toca Odoo ni el sincronizador.
 import { json, fail } from "../../../lib/core.js";
 import { platform, agruparModelos, claveSku, anotarSalud } from "../../../lib/consulta.js";
+// Fallas de la Platform o del sincronizador responden 424 (no 5xx): Cloudflare puede reemplazar un 502 por su
+// propia página y el teléfono perdería el mensaje (pasó en la primera prueba de la Fase 3).
 
 export async function onRequestGet({ request, env, data }) {
   const q = (new URL(request.url).searchParams.get("q") || "").trim().slice(0, 80);
@@ -27,6 +29,6 @@ export async function onRequestGet({ request, env, data }) {
     return json({ q, modelos, total: modelos.length });
   } catch (e) {
     await anotarSalud(env, "platform", false, e.message);
-    return fail(e.message, 502);
+    return fail(e.message, 424);
   }
 }

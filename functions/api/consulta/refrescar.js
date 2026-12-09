@@ -3,6 +3,8 @@
 // las fotos, nunca las fotos) y regresa el stock releído de la Platform. Si falla, el teléfono se queda con lo guardado.
 import { json, fail } from "../../../lib/core.js";
 import { platform, consultarSincronizador, vistaStock, fichaSegura, claveSku, CON_CONECTOR, anotarSalud } from "../../../lib/consulta.js";
+// Fallas de la Platform o del sincronizador responden 424 (no 5xx): Cloudflare puede reemplazar un 502 por su
+// propia página y el teléfono perdería el mensaje (pasó en la primera prueba de la Fase 3).
 
 const FICHA_TTL = 24 * 3600;
 
@@ -20,7 +22,7 @@ export async function onRequestPost({ request, env, data }) {
     await anotarSalud(env, "sincronizador", true);
   } catch (e) {
     await anotarSalud(env, "sincronizador", false, e.message);
-    return fail("No se pudo actualizar: " + e.message, 502);
+    return fail("No se pudo actualizar: " + e.message, 424);
   }
   if (r.ocupado) return json({ ocupado: true });
   if (r.ficha && r.ficha.encontrado) {

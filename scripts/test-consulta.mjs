@@ -146,11 +146,11 @@ await t("refrescar: llama al sincronizador con token de Access, guarda la ficha 
   const m = await (await modelo(ctx("consulta/modelo?provider=doble-vela&modelo=GL5010"))).json();
   assert.equal(m.ficha.descripcion, "Metálico");
 });
-await t("refrescar: proveedor sin conector ⇒ 400; sincronizador caído ⇒ 502 y health degraded", async () => {
+await t("refrescar: proveedor sin conector ⇒ 400; sincronizador caído ⇒ 424 y health degraded", async () => {
   assert.equal((await refrescar(ctx("consulta/refrescar", { provider: "innovation", modelo: "X", skus: [] }))).status, 400);
   syncResp = () => new Response(JSON.stringify({ error: "No autorizado" }), { status: 401 });
   const r = await refrescar(ctx("consulta/refrescar", { provider: "doble-vela", modelo: "GL5010", skus: ["GL5010-07"] }));
-  assert.equal(r.status, 502);
+  assert.equal(r.status, 424);
   assert.match((await r.json()).error, /401/);
   const h = await health({ request: new Request("https://cotiza.kuukum.mx/api/health"), env });
   assert.equal(h.status, 200); assert.deepEqual(await h.json(), { status: "degraded" });
@@ -173,9 +173,9 @@ await t("health: sin llamadas externas, público solo {status}, HEAD sin cuerpo,
   assert.equal(d.status, 503);
   assert.ok(antes >= 0);
 });
-await t("platform caída ⇒ 502 en buscar", async () => {
+await t("platform caída ⇒ 424 en buscar", async () => {
   platformCae = true;
-  assert.equal((await buscar(ctx("consulta/buscar?q=zeta"))).status, 502);
+  assert.equal((await buscar(ctx("consulta/buscar?q=zeta"))).status, 424);
   platformCae = false;
 });
 console.log(`\n${n} pruebas OK`);

@@ -4,6 +4,8 @@
 import { json, fail } from "../../../lib/core.js";
 import { odoo } from "../../../lib/odoo.js";
 import { platform, costoDe, vistaStock, colorDeVariante, cruceOdoo, claveSku, CON_CONECTOR, anotarSalud } from "../../../lib/consulta.js";
+// Fallas de la Platform o del sincronizador responden 424 (no 5xx): Cloudflare puede reemplazar un 502 por su
+// propia página y el teléfono perdería el mensaje (pasó en la primera prueba de la Fase 3).
 
 export async function onRequestGet({ request, env, data }) {
   const u = new URL(request.url).searchParams;
@@ -23,7 +25,7 @@ export async function onRequestGet({ request, env, data }) {
     await anotarSalud(env, "platform", true);
   } catch (e) {
     await anotarSalud(env, "platform", false, e.message);
-    return fail(e.message, 502);
+    return fail(e.message, 424);
   }
 
   // Odoo: ¿ya está importado? y técnicas con costo. Si Odoo falla, la consulta sigue sin esos datos.
@@ -35,7 +37,7 @@ export async function onRequestGet({ request, env, data }) {
       call("product.supplierinfo", "search_read", { domain: ["|", ["product_code", "ilike", raiz], ["product_code", "ilike", claveSku(raiz)]],
         fields: ["product_code", "product_id", "product_tmpl_id"], limit: 300 }),
       call("product.product", "search_read", { domain: [["type", "=", "service"], ["name", "ilike", "Personalizaci"]],
-        fields: ["id", "display_name", "standard_price"], order: "display_name", limit: 100 })
+        fields: ["id", "display_name", "standard_price"], order: "name", limit: 100 })
     ]);
     const vids = filas.map((f) => (Array.isArray(f.product_id) ? f.product_id[0] : f.product_id)).filter(Boolean);
     const tids = filas.filter((f) => !f.product_id).map((f) => (Array.isArray(f.product_tmpl_id) ? f.product_tmpl_id[0] : f.product_tmpl_id));
