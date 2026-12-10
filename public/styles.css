@@ -386,6 +386,10 @@ html.hoja-abierta, html.hoja-abierta body { overflow: hidden; overscroll-behavio
 .im-color.off { opacity: .6; }
 .im-color select { grid-column: 1 / -1; min-height: var(--tap); }
 .im-color .im-alias { grid-column: 1 / -1; }
+.im-nuevo { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 76px 64px; gap: 8px; align-items: end; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; }
+.im-nuevo .field { margin: 0; }
+.im-nuevo input[type="color"] { width: 100%; min-height: var(--tap); padding: 2px; border-radius: 8px; }
+.im-nuevo .muted { grid-column: 1 / -1; }
 .im-cnom { display: grid; font-size: 15px; }
 .im-cnom .warn { color: var(--warn); }
 .line.pend { border-style: dashed; }

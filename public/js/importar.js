@@ -5,8 +5,8 @@
 //    Si ella cierra la app, la sonda del sincronizador la termina sola; al volver se retoma el seguimiento.
 // 3) "Agregar a cotización": la línea entra como "importando, precio pendiente" y se completa sola con el precio de
 //    la lista de Odoo cuando termina (lo hace app.js con completarPendientes).
-import { api, ls } from "./store.js?v=0.4.32";
-import { maybeTour } from "./novedades.js?v=0.4.32";
+import { api, ls } from "./store.js?v=0.4.33";
+import { maybeTour } from "./novedades.js?v=0.4.33";
 
 let H = null;                                      // helpers de pantalla { $app, esc, money, toast, I, go }
 let APP = { completar: async () => {}, alCambiar: () => {}, agregar: () => {} };   // ganchos de app.js
@@ -17,6 +17,9 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const MOTIVO = { sin_precio: "sin precio en la lista del proveedor", iva_desconocido: "su costo no dice si trae IVA", no_existe: "ese color no existe en Odoo",
   sin_letra: "ese color de Odoo no tiene letra de SKU", repetido: "otro color ya quedó con ese color de Odoo", excluido: "lo dejaste fuera" };
 export const TERMINADA = ["lista", "lista_sin_fotos"];
+const HEX = /^#[0-9a-f]{6}$/i;
+const NUEVO = "nuevo";   // valor del selector de color: crear el color en Odoo
+const normal = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
 
 // ---------- Importaciones guardadas en el teléfono ----------
 const activas = () => ls.get("importaciones", {});
@@ -100,6 +103,7 @@ export function importarCardHtml(provider, modelo, d, sel, helpers) {
   return `<div class="card" id="im-card"><h3>Importado a Odoo</h3>
     <div class="kv"><span>SKU</span><span class="num"><b>${esc(v.kp || "")}</b> ${v.odooUrl ? `<a class="linkbtn" href="${esc(v.odooUrl)}" target="_blank" rel="noopener">Abrir en Odoo</a>` : ""}</span></div>
     ${(v.variantes || []).length ? `<div class="muted small">${v.variantes.map((x) => `<span class="num">${esc(x.kp)}</span> ${esc(x.color)}`).join(" · ")}</div>` : ""}
+    ${(v.coloresCreados || []).length ? `<div class="small">Colores nuevos en Odoo: ${v.coloresCreados.map(esc).join(", ")}.</div>` : ""}
     ${fuera ? `<div class="small">No se importaron: ${fuera}.</div>` : ""}
     ${v.estado === "lista_sin_fotos" ? `<div class="notice small">Las fotos se suben solas cuando la Mac vuelva a estar en línea.</div>` : ""}
     ${(v.fotosFallidas || []).length ? `<div class="muted small">${v.fotosFallidas.length} foto(s) del proveedor no se pudieron bajar (quedan en Avisos del sincronizador).</div>` : ""}
@@ -128,9 +132,13 @@ async function cargarRevision(provider, modelo, tecnicaInicial) {
 
 export function formInicial(p, tecnicaInicial) {
   const tec = p.tecnicas.find((t) => t.id === tecnicaInicial && t.costo > 0);
-  const colores = {}, alias = {};
-  for (const c of p.colores) colores[c.sku] = c.importable && c.sugerido && c.sugerido.letra && !c.motivo ? c.sugerido.id : 0;
-  return { nombre: p.nombreSugerido, categoriaId: p.categoriaSugerida ? p.categoriaSugerida.id : 0, tecnicas: tec ? [tec.id] : [], colores, alias, aliasCat: true };
+  const colores = {}, alias = {}, nuevos = {};
+  for (const c of p.colores) {
+    colores[c.sku] = c.importable && c.sugerido && c.sugerido.letra && !c.motivo ? c.sugerido.id : 0;
+    // Color que no existe en Odoo: propuesta para crearlo (solo se usa si ella elige «Crear … en Odoo»).
+    if (c.nuevo) nuevos[c.sku] = { nombre: c.nuevo.nombre, letra: c.nuevo.letra, hex: HEX.test(c.nuevo.hex || c.hex || "") ? (c.nuevo.hex || c.hex).toLowerCase() : "#999999" };
+  }
+  return { nombre: p.nombreSugerido, categoriaId: p.categoriaSugerida ? p.categoriaSugerida.id : 0, tecnicas: tec ? [tec.id] : [], colores, alias, aliasCat: true, nuevos };
 }
 
 // Decisiones para el sincronizador (+ problemas que impiden importar). Función pura: se prueba sola.
@@ -139,22 +147,38 @@ export function decisiones(p, f) {
   const elegidos = p.colores.filter((c) => c.importable && f.colores[c.sku]);
   if (!elegidos.length) problemas.push("Elige al menos un color.");
   const usados = new Map();
+  const nuevos = f.nuevos || {};
   for (const c of elegidos) {
     const id = f.colores[c.sku];
+    if (id === NUEVO) {
+      const n = nuevos[c.sku] || {}, letra = String(n.letra || "").trim().toUpperCase(), nombre = String(n.nombre || "").trim();
+      if (nombre.length < 2) problemas.push(`Escribe el nombre del color nuevo para ${c.colorProveedor}.`);
+      else if (p.coloresOdoo.some((o) => normal(o.nombre) === normal(nombre))) problemas.push(`«${nombre}» ya existe en Odoo: elígelo de la lista.`);
+      if (!/^[A-Z0-9]{1,2}$/.test(letra)) problemas.push(`El código de ${nombre || c.colorProveedor} debe ser de 1 o 2 letras o números.`);
+      else {
+        const ocupado = p.coloresOdoo.find((o) => o.letra === letra);
+        if (ocupado) problemas.push(`El código ${letra} ya es de ${ocupado.nombre}.`);
+        else if (usados.has("n:" + letra)) problemas.push(`${c.colorProveedor} y ${usados.get("n:" + letra)} quedaron con el mismo código ${letra}.`);
+        usados.set("n:" + letra, c.colorProveedor);
+      }
+      continue;
+    }
     if (usados.has(id)) problemas.push(`${c.colorProveedor} y ${usados.get(id)} quedaron con el mismo color de Odoo.`);
     usados.set(id, c.colorProveedor);
   }
   if (!f.categoriaId) problemas.push("Elige la categoría.");
   if (!f.tecnicas.length) problemas.push("Elige al menos una técnica.");
   if (!String(f.nombre || "").trim()) problemas.push("Escribe el nombre.");
-  const aliasColores = elegidos.filter((c) => f.alias[c.sku] !== false && (!c.sugerido || c.sugerido.id !== f.colores[c.sku]))
+  const aliasColores = elegidos.filter((c) => f.colores[c.sku] !== NUEVO && f.alias[c.sku] !== false && (!c.sugerido || c.sugerido.id !== f.colores[c.sku]))
     .map((c) => ({ colorId: f.colores[c.sku], texto: c.colorProveedor }));
   const cambioCat = p.categoriaProveedor && (!p.categoriaSugerida || p.categoriaSugerida.id !== f.categoriaId);
   return {
     problemas,
     decisiones: {
       nombre: String(f.nombre || "").trim(), categoriaId: f.categoriaId, tecnicaIds: f.tecnicas,
-      colores: elegidos.map((c) => ({ sku: c.sku, colorId: f.colores[c.sku] })),
+      colores: elegidos.map((c) => (f.colores[c.sku] === NUEVO
+        ? { sku: c.sku, nuevo: { nombre: String(nuevos[c.sku].nombre).trim(), letra: String(nuevos[c.sku].letra).trim().toUpperCase(), hex: nuevos[c.sku].hex } }
+        : { sku: c.sku, colorId: f.colores[c.sku] })),
       alias: { colores: aliasColores, categoria: cambioCat && f.aliasCat && f.categoriaId ? { id: f.categoriaId, texto: p.categoriaProveedor } : null },
     },
   };
@@ -175,7 +199,16 @@ function pintar(provider, modelo) {
     return;
   }
   const { problemas } = decisiones(p, f);
-  const opcionesColor = (sel) => `<option value="0">Dejar fuera</option>` + p.coloresOdoo.map((o) => `<option value="${o.id}" ${o.id === sel ? "selected" : ""}>${esc(o.nombre)} (${esc(o.letra)})</option>`).join("");
+  const opcionesColor = (sel, c) => `<option value="0">Dejar fuera</option>`
+    + (f.nuevos && f.nuevos[c.sku] ? `<option value="${NUEVO}" ${sel === NUEVO ? "selected" : ""}>＋ Crear «${esc(f.nuevos[c.sku].nombre)}» en Odoo</option>` : "")
+    + p.coloresOdoo.map((o) => `<option value="${o.id}" ${o.id === sel ? "selected" : ""}>${esc(o.nombre)} (${esc(o.letra)})</option>`).join("");
+  // Datos del color nuevo: nombre, código de SKU (1 o 2) y color. Se crea en Odoo al importar, con el nombre del proveedor como alias.
+  const nuevoHtml = (c) => { const n = f.nuevos[c.sku];
+    return `<div class="im-nuevo" data-nuevo="${esc(c.sku)}">
+      <label class="field small">Nombre en Odoo<input data-nnom="${esc(c.sku)}" value="${esc(n.nombre)}" maxlength="40"></label>
+      <label class="field small">Código SKU<input data-nlet="${esc(c.sku)}" value="${esc(n.letra)}" maxlength="2" autocapitalize="characters" class="num"></label>
+      <label class="field small">Color<input type="color" data-nhex="${esc(c.sku)}" value="${esc(n.hex)}"></label>
+      <div class="muted small">Se crea en Odoo al importar; la próxima vez «${esc(c.colorProveedor)}» se reconoce solo.</div></div>`; };
   const n = p.colores.filter((c) => c.importable && f.colores[c.sku]).length;
   $app.innerHTML = `
     <div class="screen">${top}
@@ -199,8 +232,9 @@ function pintar(provider, modelo) {
             <span class="im-cnom">${esc(c.colorProveedor)}<span class="muted small num"> ${esc(c.sku)}${c.costo ? " · " + money(c.costo.neto) + " sin IVA" : ""}</span>
               ${c.importable ? "" : `<span class="small warn">No se puede importar: ${esc(MOTIVO[c.motivo] || c.motivo)}</span>`}
               ${c.importable && c.motivo && !f.colores[c.sku] ? `<span class="small muted">${esc(MOTIVO[c.motivo] || c.motivo)}: elige uno o déjalo fuera</span>` : ""}</span>
-            ${c.importable ? `<select data-col="${esc(c.sku)}" aria-label="Color en Odoo de ${esc(c.colorProveedor)}">${opcionesColor(f.colores[c.sku])}</select>` : ""}
-            ${c.importable && f.colores[c.sku] && (!c.sugerido || c.sugerido.id !== f.colores[c.sku]) ? `<label class="toggle small im-alias"><span>Recordar «${esc(c.colorProveedor)}» como este color</span><input type="checkbox" data-alias="${esc(c.sku)}" ${f.alias[c.sku] !== false ? "checked" : ""}></label>` : ""}
+            ${c.importable ? `<select data-col="${esc(c.sku)}" aria-label="Color en Odoo de ${esc(c.colorProveedor)}">${opcionesColor(f.colores[c.sku], c)}</select>` : ""}
+            ${c.importable && f.colores[c.sku] === NUEVO ? nuevoHtml(c) : ""}
+            ${c.importable && f.colores[c.sku] && f.colores[c.sku] !== NUEVO && (!c.sugerido || c.sugerido.id !== f.colores[c.sku]) ? `<label class="toggle small im-alias"><span>Recordar «${esc(c.colorProveedor)}» como este color</span><input type="checkbox" data-alias="${esc(c.sku)}" ${f.alias[c.sku] !== false ? "checked" : ""}></label>` : ""}
           </div>`).join("")}
         </div>
         ${problemas.length ? `<div class="notice small">${problemas.map(esc).join("<br>")}</div>` : ""}
@@ -215,7 +249,17 @@ function pintar(provider, modelo) {
     const id = Number(e.target.dataset.tec);
     f.tecnicas = e.target.checked ? [...f.tecnicas.filter((t) => t !== id), id] : f.tecnicas.filter((t) => t !== id); re();
   }));
-  document.querySelectorAll("[data-col]").forEach((x) => x.addEventListener("change", (e) => { f.colores[e.target.dataset.col] = Number(e.target.value) || 0; re(); }));
+  document.querySelectorAll("[data-col]").forEach((x) => x.addEventListener("change", (e) => { f.colores[e.target.dataset.col] = e.target.value === NUEVO ? NUEVO : Number(e.target.value) || 0; re(); }));
+  // Color nuevo: al escribir solo se revalida el botón; al salir del campo se vuelve a pintar (mensajes).
+  const nuevoCampo = (attr, campo, limpiar) => document.querySelectorAll(`[${attr}]`).forEach((x) => {
+    const k = x.getAttribute(attr);
+    x.addEventListener("input", (e) => { f.nuevos[k][campo] = limpiar(e.target.value); if (campo === "letra") e.target.value = f.nuevos[k].letra;
+      const b = document.getElementById("im-enviar"); if (b) b.disabled = !!decisiones(p, f).problemas.length; });
+    x.addEventListener("change", re);
+  });
+  nuevoCampo("data-nnom", "nombre", (v) => v);
+  nuevoCampo("data-nlet", "letra", (v) => v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2));
+  nuevoCampo("data-nhex", "hex", (v) => v.toLowerCase());
   document.querySelectorAll("[data-alias]").forEach((x) => x.addEventListener("change", (e) => { f.alias[e.target.dataset.alias] = e.target.checked; }));
   window.scrollTo(0, y);
   maybeTour();
@@ -228,7 +272,7 @@ async function enviar(provider, modelo) {
   R.enviando = true; pintar(provider, modelo);
   try {
     const v = await api("consulta/importar", { method: "POST", body: { provider, modelo, decisiones: d } });
-    const colores = Object.fromEntries(d.colores.map((c) => [c.sku, (p.coloresOdoo.find((o) => o.id === c.colorId) || {}).nombre || c.sku]));
+    const colores = Object.fromEntries(d.colores.map((c) => [c.sku, c.nuevo ? c.nuevo.nombre : (p.coloresOdoo.find((o) => o.id === c.colorId) || {}).nombre || c.sku]));
     guardar(v.folio, { vista: v, provider, modelo, nombre: d.nombre, tecnicaId: d.tecnicaIds[0], skus: d.colores.map((c) => c.sku), colores });
     R.revision.delete(k); R.form.delete(k);
     H.toast(v.yaEnCurso ? "Esa importación ya estaba en curso" : `Importando ${d.nombre}… (folio ${v.folio})`, 3000);

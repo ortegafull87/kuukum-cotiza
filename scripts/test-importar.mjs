@@ -158,4 +158,23 @@ await t("revisión: propuesta inicial, alias de lo que ella reasignó y problema
   assert.equal(decisiones(P, f).problemas.length, 2);              // mismo color de Odoo + sin técnica
 });
 
+await t("revisión: crear un color que no existe en Odoo (código de 1 o 2)", () => {
+  const Q = { ...P, colores: [...P.colores, { sku: "GL5010-11", colorProveedor: "AQUA", hex: "#00C2C7", importable: true, sugerido: null, motivo: "no_existe", nuevo: { nombre: "Aqua", letra: "AQ", hex: null } }],
+    coloresOdoo: [{ id: 14, nombre: "Negro", letra: "N" }, { id: 96, nombre: "Azul", letra: "A" }] };
+  const f = formInicial(Q, 589);
+  assert.equal(f.colores["GL5010-11"], 0);                                   // no se crea si ella no lo elige
+  assert.deepEqual(f.nuevos["GL5010-11"], { nombre: "Aqua", letra: "AQ", hex: "#00c2c7" });   // hex del proveedor
+  f.colores["GL5010-11"] = "nuevo";
+  let r = decisiones(Q, f);
+  assert.deepEqual(r.problemas, []);
+  assert.deepEqual(r.decisiones.colores.at(-1), { sku: "GL5010-11", nuevo: { nombre: "Aqua", letra: "AQ", hex: "#00c2c7" } });
+  assert.equal(r.decisiones.alias.colores.length, 0);                        // el alias lo pone el sincronizador al crearlo
+  f.nuevos["GL5010-11"].letra = "N";
+  assert.match(decisiones(Q, f).problemas.join(" "), /ya es de Negro/);
+  f.nuevos["GL5010-11"] = { nombre: "negro", letra: "NG", hex: "#000000" };
+  assert.match(decisiones(Q, f).problemas.join(" "), /ya existe en Odoo/);
+  f.nuevos["GL5010-11"] = { nombre: "Aqua", letra: "AQX", hex: "#000000" };
+  assert.match(decisiones(Q, f).problemas.join(" "), /1 o 2/);
+});
+
 console.log(`\n${n} pruebas OK`);

@@ -25,5 +25,8 @@ ok(desarmarSku("KP004N", undefined).partes[1].nombre === "", "sin tablas no true
 ok(desarmarSku("KP004N", { categorias: [], colores: [] }).partes[1].nombre === "", "tablas vacías (Odoo no respondió) cuentan como sin tablas, no como 'no registrada'");
 ok(desarmarSku("KU-PLU-1115A-NEG", tablas, { cat: "Plumas" }).partes[3].nombre === "Color no registrado", "anterior sin color en Odoo: 'Color no registrado'");
 
+const dos = desarmarSku("KR018AQ", { ...tablas, colores: [...tablas.colores, { l: "AQ", n: "Aqua", hex: "#00c2c7" }] });
+ok(dos.formato === "nuevo" && txt(dos) === "K|R|018|AQ" && dos.partes[3].nombre === "Aqua", "color de 2 letras: K · R · 018 · AQ", dos);
+ok(desarmarSku("KR018AQU", tablas).formato === "otro", "3 letras de color no es SKU nuevo");
 if (fails) { console.log(`\n${fails} prueba(s) fallaron`); process.exit(1); }
 console.log("\nTodas pasaron");

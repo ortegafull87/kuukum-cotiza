@@ -18,7 +18,7 @@ const PROP = {
   colores: [
     { sku: "GL5010-02", colorProveedor: "Negro", hex: "#000000", costo: { neto: 28.9 }, importable: true, sugerido: { id: 14, letra: "N" }, motivo: null },
     { sku: "GL5010-03", colorProveedor: "Rojo", hex: "#df0024", costo: { neto: 28.9 }, importable: true, sugerido: { id: 21, letra: "R" }, motivo: null },
-    { sku: "GL5010-09", colorProveedor: "Azul royal", hex: "#1f4fb4", costo: { neto: 28.9 }, importable: true, sugerido: null, motivo: "no_existe" },
+    { sku: "GL5010-09", colorProveedor: "Azul royal", hex: "#1f4fb4", costo: { neto: 28.9 }, importable: true, sugerido: null, motivo: "no_existe", nuevo: { nombre: "Azul royal", letra: "AR", hex: null } },
     { sku: "GL5010-01", colorProveedor: "Blanco", hex: "#ffffff", costo: null, importable: false, sugerido: { id: 13, letra: "B" }, motivo: "sin_precio" }
   ],
   tecnicas: [{ id: 589, nombre: "Grabado láser", costo: 14.38 }, { id: 592, nombre: "Láser rotativo", costo: 0 }],
@@ -68,7 +68,7 @@ await page.reload(); await w(1200);
 await page.click("#im-abrir"); await w(1500);
 ok(await page.locator(".driver-popover").isVisible().catch(() => false), "recorrido de la revisión aparece");
 await shot("2b-tour-revision");
-await page.evaluate(() => localStorage.setItem("kk_tours", JSON.stringify(["0.4.31-importar", "0.4.31-importar-revision", "0.4.31-importando", "0.4.31-linea-pendiente", "0.4.29-consulta-modelo", "0.4.29-consulta", "0.4.29-consulta-ajustes", "0.4.28-descuentos", "0.4.26-tecnica", "0.4.25-comparativa", "0.4.24-mismo-producto", "0.4.21-guia-sku", "0.4.20-buscador-sku", "0.4.14-ficha-rangos", "0.4.6-margen"])));
+await page.evaluate(() => localStorage.setItem("kk_tours", JSON.stringify(["0.4.31-importar", "0.4.31-importar-revision", "0.4.31-importando", "0.4.31-linea-pendiente", "0.4.32-cotizar", "0.4.33-color-nuevo", "0.4.29-consulta-modelo", "0.4.29-consulta", "0.4.29-consulta-ajustes", "0.4.28-descuentos", "0.4.26-tecnica", "0.4.25-comparativa", "0.4.24-mismo-producto", "0.4.21-guia-sku", "0.4.20-buscador-sku", "0.4.14-ficha-rangos", "0.4.6-margen"])));
 await page.reload(); await w(1500);
 ok(page.url().endsWith("/importar"), "abre la revisión");
 const txt = await page.locator("main").innerText();
@@ -78,6 +78,12 @@ ok(await page.locator("#im-enviar").isDisabled(), "sin técnica elegida no se pu
 await shot("2-revision");
 await page.check('[data-tec="589"]'); await w();
 ok(await page.locator('[data-tec="592"]').isDisabled(), "técnica sin costo deshabilitada");
+// Color que no existe en Odoo: «Crear … en Odoo» con código de 2 letras ya propuesto.
+await page.selectOption('[data-col="GL5010-09"]', "nuevo"); await w();
+ok(await page.locator('[data-nlet="GL5010-09"]').inputValue() === "AR" && await page.locator('[data-nhex="GL5010-09"]').inputValue() === "#1f4fb4", "crear color: código AR y hex del proveedor");
+await page.fill('[data-nlet="GL5010-09"]', "n"); await page.locator('[data-nlet="GL5010-09"]').blur(); await w();
+ok(await page.locator("#im-enviar").isDisabled() && /ya es de Negro/.test(await page.locator("main").innerText()), "código ocupado ⇒ bloquea y dice de quién es");
+await shot("3b-color-nuevo");
 await page.selectOption('[data-col="GL5010-09"]', "96"); await w();
 ok(await page.locator('[data-alias="GL5010-09"]').isChecked(), "ofrece recordar «Azul royal» como alias");
 ok((await page.locator("#im-enviar").innerText()).includes("Importar 3 colores"), "botón: Importar 3 colores");

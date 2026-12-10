@@ -4,9 +4,9 @@
 // copia local del catálogo de proveedores).
 // Flujo de un modelo: se pinta al instante lo guardado (Platform); si el stock tiene más de 2 h o no hay ficha,
 // se pide al sincronizador en segundo plano ("Actualizando…") sin bloquear. Si falla, queda el dato anterior con su fecha.
-import { api } from "./store.js?v=0.4.32";
-import { maybeTour } from "./novedades.js?v=0.4.32";
-import { renderImportar, importarCardHtml, ACT_IMPORTAR, ocupadoImportar, importacionDe, TERMINADA } from "./importar.js?v=0.4.32";
+import { api } from "./store.js?v=0.4.33";
+import { maybeTour } from "./novedades.js?v=0.4.33";
+import { renderImportar, importarCardHtml, ACT_IMPORTAR, ocupadoImportar, importacionDe, TERMINADA } from "./importar.js?v=0.4.33";
 // El cruce con Odoo de esta pantalla se guarda un rato; si el modelo se acaba de importar, no se dice "todavía no está".
 const yaImportado = (p, m) => { const o = importacionDe(p, m); return !!(o && o.vista && TERMINADA.includes(o.vista.estado)); };
 

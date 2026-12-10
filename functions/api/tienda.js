@@ -5,7 +5,7 @@ import { fail } from "../../lib/core.js";
 // Usa la Store API pública de WooCommerce: no necesita llaves. El padre se nombra igual que en geek-sync:
 // SKU compacto sin la letra de color (KP004N → KP004) o, en el formato anterior, los 3 primeros segmentos.
 // `ant` (SKU anterior) cubre las horas en que la tienda todavía no se renombra después de la migración.
-export const skuPadre = (sku) => (/^K[A-Z]\d{3}[A-Z0-9]?$/.test(sku) ? sku.slice(0, 5) : sku.split("-").slice(0, 3).join("-"));
+export const skuPadre = (sku) => (/^K[A-Z]\d{3}[A-Z0-9]{0,2}$/.test(sku) ? sku.slice(0, 5) : sku.split("-").slice(0, 3).join("-"));
 export const candidatosTienda = (sku, ant) => [...new Set([sku, ant].filter(Boolean).flatMap((s) => [skuPadre(s), s]))];
 
 export async function onRequestGet({ request }) {

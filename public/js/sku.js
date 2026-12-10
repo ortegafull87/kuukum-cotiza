@@ -1,8 +1,9 @@
 // Desarma un SKU de Kuu Kum en sus partes, para la guía de SKU.
-// Formato nuevo (16 nov 2026): K + letra de categoría + modelo de 3 dígitos + letra de color (KP004N; sin color, KP004).
+// Formato nuevo (16 nov 2026): K + letra de categoría + modelo de 3 dígitos + código de color de 1 o 2 (KP004N, KR018AQ;
+// sin color, KP004).
 // Formato anterior (aún vigente hasta el renombrado): KU-CAT-MODELO-COL (KU-PLU-1115A-NEG).
 // Las letras viven en Odoo y llegan en `tablas` ({ categorias: [{l,n}], colores: [{l,n,hex}] }) desde /api/catalogo.
-const NUEVO = /^K([A-HJ-NP-Z])(\d{3})([A-Z0-9])?$/;   // sin I ni O en la categoría
+const NUEVO = /^K([A-HJ-NP-Z])(\d{3})([A-Z0-9]{1,2})?$/;   // sin I ni O en la categoría; color de 1 o 2 (dic 2026)
 const ANTERIOR = /^KU-([A-Z]{3})-([A-Z0-9]+)(?:-([A-Z0-9]+))?$/;
 
 export function desarmarSku(code, tablas, prod = {}) {
