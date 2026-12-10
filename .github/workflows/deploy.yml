@@ -25,6 +25,26 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      - name: Check PushWard configuration
+        id: pushward
+        env:
+          PUSHWARD_TOKEN: ${{ secrets.PUSHWARD_TOKEN }}
+        run: |
+          if [ -n "$PUSHWARD_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Start PushWard Live Activity
+        if: steps.pushward.outputs.enabled == 'true'
+        uses: mac-lucky/pushward-action@v1
+        with:
+          token: ${{ secrets.PUSHWARD_TOKEN }}
+          command: activity start --template steps --step 1/4 --step-labels Setup,Pruebas,Deploy,Health
+          text: Instalando dependencias
+          fail-on-error: false
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -34,6 +54,15 @@ jobs:
 
       - name: Dependencias
         run: npm ci
+
+      - name: Update PushWard Live Activity (Pruebas)
+        if: steps.pushward.outputs.enabled == 'true'
+        uses: mac-lucky/pushward-action@v1
+        with:
+          token: ${{ secrets.PUSHWARD_TOKEN }}
+          command: activity update --step 2/4
+          text: Versión y pruebas
+          fail-on-error: false
 
       - name: Versión alineada
         run: npm run check:version
@@ -53,8 +82,26 @@ jobs:
             [ -n "${!s}" ] || { echo "Falta el secreto $s en GitHub (Settings → Secrets and variables → Actions)"; exit 1; }
           done
 
+      - name: Update PushWard Live Activity (Deploy)
+        if: steps.pushward.outputs.enabled == 'true'
+        uses: mac-lucky/pushward-action@v1
+        with:
+          token: ${{ secrets.PUSHWARD_TOKEN }}
+          command: activity update --step 3/4
+          text: Publicando en Cloudflare Pages
+          fail-on-error: false
+
       - name: Publicar en Cloudflare Pages
         run: npx wrangler pages deploy public --project-name kuukum-cotiza --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=true
+
+      - name: Update PushWard Live Activity (Health)
+        if: steps.pushward.outputs.enabled == 'true'
+        uses: mac-lucky/pushward-action@v1
+        with:
+          token: ${{ secrets.PUSHWARD_TOKEN }}
+          command: activity update --step 4/4
+          text: Verificando /api/health y versión
+          fail-on-error: false
 
       - name: /api/health y versión publicada
         run: |
@@ -67,3 +114,22 @@ jobs:
             sleep 10
           done
           echo "Cotiza no quedó en $esperada con health ok"; exit 1
+
+      - name: End PushWard Live Activity
+        if: always() && steps.pushward.outputs.enabled == 'true'
+        uses: mac-lucky/pushward-action@v1
+        with:
+          token: ${{ secrets.PUSHWARD_TOKEN }}
+          command: activity end
+          status: ${{ job.status }}
+          fail-on-error: false
+
+      - name: Notify PushWard on failure
+        if: failure() && steps.pushward.outputs.enabled == 'true'
+        uses: mac-lucky/pushward-action@v1
+        with:
+          token: ${{ secrets.PUSHWARD_TOKEN }}
+          title: ${{ github.workflow }} failed
+          body: ${{ github.repository }} on ${{ github.ref_name }}
+          level: time-sensitive
+          fail-on-error: false
