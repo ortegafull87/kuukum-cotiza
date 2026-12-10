@@ -5,8 +5,8 @@
 //    Si ella cierra la app, la sonda del sincronizador la termina sola; al volver se retoma el seguimiento.
 // 3) "Agregar a cotización": la línea entra como "importando, precio pendiente" y se completa sola con el precio de
 //    la lista de Odoo cuando termina (lo hace app.js con completarPendientes).
-import { api, ls } from "./store.js?v=0.4.33";
-import { maybeTour } from "./novedades.js?v=0.4.33";
+import { api, ls } from "./store.js?v=0.4.34";
+import { maybeTour } from "./novedades.js?v=0.4.34";
 
 let H = null;                                      // helpers de pantalla { $app, esc, money, toast, I, go }
 let APP = { completar: async () => {}, alCambiar: () => {}, agregar: () => {} };   // ganchos de app.js
@@ -102,6 +102,7 @@ export function importarCardHtml(provider, modelo, d, sel, helpers) {
   const fuera = (v.excluidos || []).map((x) => `${esc(x.color)} (${esc(MOTIVO[x.motivo] || x.motivo)})`).join(", ");
   return `<div class="card" id="im-card"><h3>Importado a Odoo</h3>
     <div class="kv"><span>SKU</span><span class="num"><b>${esc(v.kp || "")}</b> ${v.odooUrl ? `<a class="linkbtn" href="${esc(v.odooUrl)}" target="_blank" rel="noopener">Abrir en Odoo</a>` : ""}</span></div>
+    ${/^https:\/\//.test(v.urlProveedor || "") ? `<div class="kv small"><span class="muted">Proveedor</span><a class="linkbtn" id="im-proveedor" href="${esc(v.urlProveedor)}" target="_blank" rel="noopener">Ver en el proveedor</a></div>` : ""}
     ${(v.variantes || []).length ? `<div class="muted small">${v.variantes.map((x) => `<span class="num">${esc(x.kp)}</span> ${esc(x.color)}`).join(" · ")}</div>` : ""}
     ${(v.coloresCreados || []).length ? `<div class="small">Colores nuevos en Odoo: ${v.coloresCreados.map(esc).join(", ")}.</div>` : ""}
     ${fuera ? `<div class="small">No se importaron: ${fuera}.</div>` : ""}

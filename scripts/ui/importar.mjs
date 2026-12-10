@@ -33,7 +33,8 @@ let avances = 0, creada = null;
 const VISTA = (estado, avance, paso) => ({ folio: "IMP-20261209-AB12", proveedor: "doble-vela", modelo: "GL5010", estado, avance, paso, pasoNombre: paso, error: null,
   kp: estado === "lista" ? "KG005" : null, tmplId: estado === "lista" ? 800 : null, odooUrl: estado === "lista" ? "https://odoo/odoo/product.template/800" : null,
   variantes: estado === "lista" ? [{ sku: "GL5010-02", kp: "KG005N", color: "Negro", id: 901 }, { sku: "GL5010-03", kp: "KG005R", color: "Rojo", id: 902 }, { sku: "GL5010-09", kp: "KG005A", color: "Azul", id: 903 }] : null,
-  excluidos: [{ sku: "GL5010-01", color: "Blanco", motivo: "sin_precio" }], fotosFallidas: [], avisos: [] });
+  excluidos: [{ sku: "GL5010-01", color: "Blanco", motivo: "sin_precio" }], fotosFallidas: [], avisos: [],
+  urlProveedor: estado === "lista" ? "https://tienda.promocionalesweb.com/items/index/GL5010/cromografic" : null });
 const PRODS = [901, 902, 903].map((id, i) => ({ k: `${id}-tec589`, id, n: `Gorra California (${["Negro", "Rojo", "Azul"][i]}) · Grabado láser`, p: 72.14, c: 28.9, iva: true,
   code: ["KG005N", "KG005R", "KG005A"][i], t: [[0, 72.14], [20, 70.02], [50, 66.55], [100, 63.35]], cat: "Gorras" }));
 
@@ -68,7 +69,7 @@ await page.reload(); await w(1200);
 await page.click("#im-abrir"); await w(1500);
 ok(await page.locator(".driver-popover").isVisible().catch(() => false), "recorrido de la revisión aparece");
 await shot("2b-tour-revision");
-await page.evaluate(() => localStorage.setItem("kk_tours", JSON.stringify(["0.4.31-importar", "0.4.31-importar-revision", "0.4.31-importando", "0.4.31-linea-pendiente", "0.4.32-cotizar", "0.4.33-color-nuevo", "0.4.29-consulta-modelo", "0.4.29-consulta", "0.4.29-consulta-ajustes", "0.4.28-descuentos", "0.4.26-tecnica", "0.4.25-comparativa", "0.4.24-mismo-producto", "0.4.21-guia-sku", "0.4.20-buscador-sku", "0.4.14-ficha-rangos", "0.4.6-margen"])));
+await page.evaluate(() => localStorage.setItem("kk_tours", JSON.stringify(["0.4.31-importar", "0.4.31-importar-revision", "0.4.31-importando", "0.4.31-linea-pendiente", "0.4.32-cotizar", "0.4.33-color-nuevo", "0.4.34-ver-proveedor", "0.4.29-consulta-modelo", "0.4.29-consulta", "0.4.29-consulta-ajustes", "0.4.28-descuentos", "0.4.26-tecnica", "0.4.25-comparativa", "0.4.24-mismo-producto", "0.4.21-guia-sku", "0.4.20-buscador-sku", "0.4.14-ficha-rangos", "0.4.6-margen"])));
 await page.reload(); await w(1500);
 ok(page.url().endsWith("/importar"), "abre la revisión");
 const txt = await page.locator("main").innerText();
@@ -110,6 +111,10 @@ ok(!it.pend && it.productId === 901 && it.sku === "KG005N" && it.p === 72.14 && 
 await page.reload(); await w(1000);
 await shot("6-completa");
 ok(!(await page.locator(".line.pend").count()), "ya no hay línea pendiente");
+await page.goto(APP + "/#/consulta/doble-vela/GL5010"); await w(1500);
+ok(/Cotizar/.test(await page.locator("#im-agregar").innerText()), "importada: botón principal «Cotizar …»");
+ok((await page.locator("#im-proveedor").getAttribute("href")) === "https://tienda.promocionalesweb.com/items/index/GL5010/cromografic", "importada: «Ver en el proveedor» con el link de la pieza");
+await page.goto(APP + "/#/nueva"); await w(800);
 // Bloqueo: otra línea pendiente impide pasar al paso 4
 await page.evaluate(() => { const d = JSON.parse(localStorage.getItem("kk_draft")); d.items.push({ productId: null, n: "Gorra · Rojo", q: 1, p: 0, c: 0, pend: { folio: "IMP-X", sku: "GL5010-03", tecnicaId: 589 } }); d.step = 3; localStorage.setItem("kk_draft", JSON.stringify(d)); });
 await page.reload(); await w(1000);

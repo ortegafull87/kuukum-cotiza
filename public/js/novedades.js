@@ -1,7 +1,7 @@
 // Recorridos guiados de novedades (Driver.js, en public/vendor/driver.js). La primera vez que ella llega a la pantalla
 // donde ocurrió un cambio, 1–3 burbujas lo explican; si ya lo vio o lo saltó, no vuelve a salir.
 // Los vistos viven en localStorage (kk_tours) y nunca se borran al reparar ni al actualizar.
-import { ls, logError } from "./store.js?v=0.4.33";
+import { ls, logError } from "./store.js?v=0.4.34";
 
 // Una entrada por cambio visible. El id nunca se reutiliza ni se cambia (es lo que se guarda como "visto").
 // Se conservan las de las últimas ~3 versiones; las más viejas se borran del archivo.
@@ -35,6 +35,15 @@ export const NOVEDADES = [
     pasos: [
       { el: "#im-agregar", titulo: "Agregar a cotización",
         texto: "No tienes que esperar: te lleva a tu cotización en curso con el producto como «precio pendiente», y se completa solo con el precio de Odoo cuando termina la importación." }
+    ]
+  },
+  {
+    id: "0.4.34-ver-proveedor",
+    titulo: "La pieza en el sitio del proveedor",
+    ruta: "#/consulta/",
+    pasos: [
+      { el: "#im-proveedor", titulo: "Ver en el proveedor",
+        texto: "Abre la página de esta pieza en el sitio del proveedor, para revisarla o pedirla. El mismo link queda en Odoo, en la pestaña Compra del producto." }
     ]
   },
   {
