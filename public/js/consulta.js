@@ -4,9 +4,11 @@
 // copia local del catálogo de proveedores).
 // Flujo de un modelo: se pinta al instante lo guardado (Platform); si el stock tiene más de 2 h o no hay ficha,
 // se pide al sincronizador en segundo plano ("Actualizando…") sin bloquear. Si falla, queda el dato anterior con su fecha.
-import { api } from "./store.js?v=0.4.31";
-import { maybeTour } from "./novedades.js?v=0.4.31";
-import { renderImportar, importarCardHtml, ACT_IMPORTAR, ocupadoImportar } from "./importar.js?v=0.4.31";
+import { api } from "./store.js?v=0.4.32";
+import { maybeTour } from "./novedades.js?v=0.4.32";
+import { renderImportar, importarCardHtml, ACT_IMPORTAR, ocupadoImportar, importacionDe, TERMINADA } from "./importar.js?v=0.4.32";
+// El cruce con Odoo de esta pantalla se guarda un rato; si el modelo se acaba de importar, no se dice "todavía no está".
+const yaImportado = (p, m) => { const o = importacionDe(p, m); return !!(o && o.vista && TERMINADA.includes(o.vista.estado)); };
 
 let H = null;   // { $app, esc, money, toast, I, go }
 const C = { q: "", res: null, buscando: false, error: "", modelos: new Map(), refrescando: new Set(), errores: new Map(), color: new Map(), tecnica: null };
@@ -197,6 +199,7 @@ function pintarModelo(provider, modelo) {
           ${sel.categoria ? `<div class="kv small"><span class="muted">Categoría</span><span>${esc(sel.categoria)}</span></div>` : ""}
           <div id="cs-odoo" class="cs-odoo small">${sel.odoo
             ? `Ya en Odoo como <b class="num">${esc(sel.odoo.kp || sel.odoo.nombre || "sin SKU")}</b> <a class="linkbtn" href="${esc(sel.odoo.url)}" target="_blank" rel="noopener">Abrir</a>`
+            : yaImportado(provider, modelo) ? `<span class="muted">Ya importado a Odoo (abajo).</span>`
             : d.avisoOdoo ? `<span class="muted">${esc(d.avisoOdoo)}</span>` : `<span class="muted">Todavía no está en Odoo.</span>`}</div>
           ${desc ? `<details class="cs-desc"><summary class="small">Descripción</summary><div class="small">${esc(desc)}</div>${specs}</details>` : specs ? `<details class="cs-desc"><summary class="small">Especificaciones</summary>${specs}</details>` : ""}
         </div>

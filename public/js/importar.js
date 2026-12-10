@@ -5,8 +5,8 @@
 //    Si ella cierra la app, la sonda del sincronizador la termina sola; al volver se retoma el seguimiento.
 // 3) "Agregar a cotización": la línea entra como "importando, precio pendiente" y se completa sola con el precio de
 //    la lista de Odoo cuando termina (lo hace app.js con completarPendientes).
-import { api, ls } from "./store.js?v=0.4.31";
-import { maybeTour } from "./novedades.js?v=0.4.31";
+import { api, ls } from "./store.js?v=0.4.32";
+import { maybeTour } from "./novedades.js?v=0.4.32";
 
 let H = null;                                      // helpers de pantalla { $app, esc, money, toast, I, go }
 let APP = { completar: async () => {}, alCambiar: () => {}, agregar: () => {} };   // ganchos de app.js
@@ -77,7 +77,11 @@ export function importarCardHtml(provider, modelo, d, sel, helpers) {
       <button class="pill block" data-act="imAbrir" data-p="${esc(provider)}" data-m="${esc(modelo)}" id="im-abrir" ${navigator.onLine ? "" : "disabled"}>Revisar e importar</button></div>`;
   }
   const incluido = (imp.skus || []).some((s) => clave(s) === clave(sel.sku));
-  const agregar = incluido ? `<button class="pill soft block" data-act="imAgregar" data-f="${esc(imp.folio)}" data-sku="${esc(sel.sku)}" id="im-agregar">Agregar ${esc(imp.colores && imp.colores[sel.sku] || "este color")} a cotización</button>`
+  // Terminada: "Cotizar <color>" es el botón principal. Importando: se agrega con precio pendiente. En los dos casos
+  // lleva a la cotización en curso, para que se vea dónde quedó la línea.
+  const nomColor = esc(imp.colores && imp.colores[sel.sku] || "este color");
+  const lista = v && TERMINADA.includes(v.estado);
+  const agregar = incluido ? `<button class="pill ${lista ? "" : "soft "}block" data-act="imAgregar" data-f="${esc(imp.folio)}" data-sku="${esc(sel.sku)}" id="im-agregar">${lista ? `Cotizar ${nomColor}` : `Agregar ${nomColor} a cotización (precio pendiente)`}</button>`
     : `<div class="muted small">Este color no va en la importación.</div>`;
   if (!v || v.estado === "en_curso") {
     const av = v ? v.avance : 0;
@@ -243,6 +247,7 @@ export const ACT_IMPORTAR = {
   imAgregar: (el) => {
     const imp = importacion(el.dataset.f); if (!imp) return;
     APP.agregar({ folio: el.dataset.f, sku: el.dataset.sku, tecnicaId: imp.tecnicaId, nombre: `${imp.nombre} · ${(imp.colores || {})[el.dataset.sku] || el.dataset.sku}` }, imp.vista);
+    location.hash = "/nueva";   // a la cotización donde quedó la línea
   },
 };
 export const ocupadoImportar = () => R.enviando;
