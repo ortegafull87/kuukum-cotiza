@@ -182,4 +182,28 @@ await t("revisión: crear un color que no existe en Odoo (código de 1 o 2)", ()
   assert.match(decisiones(Q, f).problemas.join(" "), /1 o 2/);
 });
 
+await t("revisión (Fase 6.5): agregar colores a modelo ya importado sin pedir categoría ni técnicas", () => {
+  const A = {
+    modo: "agregar_colores",
+    existente: { tmplId: 500, nombre: "Termo Bagan", kp: "KR018", lineaColorId: 99, colorIdsYa: [14], skusOdooYa: ["KR018N"] },
+    nombreSugerido: "Termo Bagan", tecnicas: [], categorias: [],
+    colores: [
+      { sku: "BAG-AQ", colorProveedor: "AQUA", hex: "#00c2c7", importable: true, sugerido: null, motivo: "no_existe", nuevo: { nombre: "Aqua", letra: "AQ", hex: "#00c2c7" } },
+    ],
+    coloresOdoo: [{ id: 14, nombre: "Negro", letra: "N" }, { id: 96, nombre: "Azul", letra: "A" }],
+  };
+  const f = formInicial(A, null);
+  f.colores["BAG-AQ"] = "nuevo";
+  const r = decisiones(A, f);
+  assert.deepEqual(r.problemas, []);
+  assert.deepEqual(r.decisiones, {
+    modo: "agregar_colores", nombre: "Termo Bagan",
+    colores: [{ sku: "BAG-AQ", nuevo: { nombre: "Aqua", letra: "AQ", hex: "#00c2c7" } }],
+    alias: { colores: [], categoria: null },
+  });
+  // Rechaza asignar un color ya presente en el producto
+  f.colores["BAG-AQ"] = 14;
+  assert.match(decisiones(A, f).problemas.join(" "), /ya existe en este producto/);
+});
+
 console.log(`\n${n} pruebas OK`);
