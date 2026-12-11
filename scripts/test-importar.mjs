@@ -32,21 +32,24 @@ await t("tramosDeReglas: fórmula por corte con el costo; en el mismo corte la f
 });
 
 // ---------- Catálogo con un producto importado (pieza + técnica, reglas de fórmula) ----------
-const GORRA = 800, LASER = 589;
+const GORRA = 800, AROS = 598, LASER = 589;
 const db = {
   "product.product": [
     { id: 901, display_name: "[KG005N] Gorra California (Negro)", default_code: "KG005N", list_price: 48.17, standard_price: 28.9, x_prov_costo_centavos: 3352, taxes_id: [14], product_tmpl_id: [GORRA, "Gorra California"], categ_id: [20, "Gorras"], product_template_attribute_value_ids: [], sale_ok: true, active: true },
     { id: 902, display_name: "[KG005M] Gorra California (Azul Marino)", default_code: "KG005M", list_price: 48.17, standard_price: 30, taxes_id: [14], product_tmpl_id: [GORRA, "Gorra California"], categ_id: [20, "Gorras"], product_template_attribute_value_ids: [], sale_ok: true, active: true },
+    { id: 903, display_name: "[KP021N] Bolígrafo Aros (Negro)", default_code: "KP021N", list_price: 31, standard_price: 22.41, x_prov_costo_centavos: 931, taxes_id: [14], product_tmpl_id: [AROS, "Bolígrafo Aros"], categ_id: [16, "Bolígrafos"], product_template_attribute_value_ids: [], sale_ok: true, active: true },
     { id: 700, display_name: "[KP001N] Bolígrafo Basic (Negro)", default_code: "KP001N", list_price: 10, standard_price: 6, taxes_id: [14], product_tmpl_id: [400, "Bolígrafo Basic"], categ_id: [16, "Bolígrafos"], product_template_attribute_value_ids: [], sale_ok: true, active: true }
   ],
   "product.template": [
     { id: GORRA, x_precio_desglose: true, x_tecnica_ids: [LASER] },
+    { id: AROS, x_precio_desglose: true, x_tecnica_ids: [LASER] },
     { id: 400, x_precio_desglose: false, x_tecnica_ids: [] },
     { id: LASER, name: "[KV002] Personalización · Grabado láser chico", description_sale: "Grabado láser", list_price: 23.97, standard_price: 14.38, sale_ok: true }
   ],
   "product.pricelist.item": [
     ...PLANTILLA.map((r) => ({ ...r, product_tmpl_id: [GORRA, ""] })),
     ...PLANTILLA.map((r) => ({ ...r, product_tmpl_id: [LASER, ""] })),
+    { product_tmpl_id: [AROS, ""], compute_price: "fixed", min_quantity: 20, fixed_price: 14 },
     { product_tmpl_id: [400, ""], compute_price: "fixed", min_quantity: 50, fixed_price: 10 }
   ]
 };
@@ -74,6 +77,8 @@ await t("catálogo: producto importado con reglas de fórmula ⇒ pieza (costo d
   assert.equal(negro.t[0][1], 72.14);                // 48.17 + 23.97 = (28.90 + 14.38) ÷ 0.6
   assert.equal(negro.p, 72.14);
   assert.equal(negro.c, 43.28);                      // costo de la línea = pieza 28.90 + técnica 14.38 (para "Tu ganancia")
+  assert.equal(marino.c, 44.38);                     // fórmula sin x_prov_costo_centavos también suma técnica
+  assert.equal(productos.find((p) => p.id === 903).c, 22.41); // vinculado con precio fijo: standard_price ya incluye técnica (no suma dos veces)
   assert.equal(productos.find((p) => p.id === 700).c, 6);   // los de siempre: su costo tal cual
   assert.notDeepEqual(marino.t, negro.t);            // otro costo, otro precio
   assert.deepEqual(productos.find((p) => p.id === 700).t, [[50, 10]]);   // los de siempre, igual

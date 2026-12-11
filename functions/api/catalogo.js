@@ -21,7 +21,7 @@ export async function onRequestGet({ request, env, data }) {
     const tmplSolo = request ? Number(new URL(request.url).searchParams.get("tmpl")) || null : null;
     const rows = await call("product.product", "search_read", {
       domain: [["sale_ok", "=", true], ["active", "=", true], ...(tmplSolo ? [["product_tmpl_id", "=", tmplSolo]] : [])],
-      fields: ["id", "display_name", "default_code", "x_sku_anterior", "list_price", "standard_price", "taxes_id", "product_tmpl_id", "categ_id", "product_template_attribute_value_ids", "sale_delay", "x_prov_costo_centavos"],
+      fields: ["id", "display_name", "default_code", "x_sku_anterior", "list_price", "standard_price", "taxes_id", "product_tmpl_id", "categ_id", "product_template_attribute_value_ids", "sale_delay"],
       limit: 2000
     });
     const skip = new Set(String(data.config.excluir_codigos || "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean));
@@ -155,21 +155,23 @@ export async function onRequestGet({ request, env, data }) {
       if (p <= 1 || (c > 0 && p / c > 20)) { revisar.push({ id: r.id, n: nombre, p, c }); continue; }
       const iva = (r.taxes_id || []).length > 0;
       const code = r.default_code || undefined;
-      const opsTec = opcionesTec.get(m2oId(r.product_tmpl_id));
+      const tid = m2oId(r.product_tmpl_id);
+      const opsTec = opcionesTec.get(tid);
       // Con la casilla los tramos son solo la pieza (con el costo de ESTA variante si son fórmula).
-      // Productos del sincronizador (x_prov_costo_centavos): su costo en Odoo es solo la pieza; el costo de la línea
-      // suma la técnica para que "Tu ganancia" salga igual que en los de siempre (allá geek-sync ya la suma al costo).
-      const sinc = !!r.x_prov_costo_centavos;
-      const ops = opsTec && opsTec.map((o) => ({ s: o.s, n: o.n, costo: o.costo, t: sumarTramos(tramosDe(m2oId(r.product_tmpl_id), c), o.tec) })).filter((o) => o.t.length);
+      // Fase 6 (decisión 4/11): si el producto tiene precio por FÓRMULA sobre costo (importados), standard_price en
+      // Odoo es solo la pieza ⇒ sumamos la técnica para "Tu ganancia". Con precio FIJO (aunque esté vinculado y tenga
+      // x_prov_costo_centavos), geek-sync ya suma pieza + técnica en standard_price ⇒ no se suma dos veces.
+      const esFormula = (reglasDe.get(tid) || []).some((x) => x.compute_price === "formula");
+      const ops = opsTec && opsTec.map((o) => ({ s: o.s, n: o.n, costo: o.costo, t: sumarTramos(tramosDe(tid, c), o.tec) })).filter((o) => o.t.length);
       if (ops && !ops.length) { revisar.push({ id: r.id, n: nombre, p, c, motivo: "Precio pieza + técnica sin técnica con precio de venta" }); continue; }
       if (ops) {
         const ex = extras(r);
         for (const o of ops) {
-          out.push({ k: `${r.id}-tec${o.s}`, id: r.id, n: `${nombre} · ${o.n}`, p: o.t[0][1], c: sinc ? r2(c + o.costo) : c, iva, code, t: o.t, min: o.t[0][0] || undefined, ...ex });
+          out.push({ k: `${r.id}-tec${o.s}`, id: r.id, n: `${nombre} · ${o.n}`, p: o.t[0][1], c: esFormula ? r2(c + o.costo) : c, iva, code, t: o.t, min: o.t[0][0] || undefined, ...ex });
         }
         continue;
       }
-      const tr = tramosDe(m2oId(r.product_tmpl_id), c);
+      const tr = tramosDe(tid, c);
       if (tr && tr.length) {
         out.push({ k: String(r.id), id: r.id, n: nombre, p, c, iva, code, t: tr, min: tr[0][0] || undefined, ...extras(r) });
         continue;
