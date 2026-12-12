@@ -67,20 +67,21 @@ globalThis.fetch = async (url, o) => {
 };
 const pedir = async (q = "") => (await (await catalogo({ request: new Request("http://x/api/catalogo" + q), env: { ODOO_URL: "http://odoo" }, data: { config: { pricelist_id: 1 }, log: null } })).json());
 
-await t("catálogo: producto importado con reglas de fórmula ⇒ pieza (costo de SU variante) + técnica por corte", async () => {
+await t("catálogo: producto importado con reglas de fórmula ⇒ precio del color más caro (igual que tienda) + costo real por color", async () => {
   const { productos } = await pedir();
   const negro = productos.find((p) => p.id === 901), marino = productos.find((p) => p.id === 902);
   assert.equal(negro.k, "901-tec589");
   assert.equal(negro.n, "Gorra California (Negro) · Grabado láser");
   const tec = reglasTecnica(tramosDeReglas(PLANTILLA, 14.38), 23.97);
-  assert.deepEqual(negro.t, sumarTramos(tramosDeReglas(PLANTILLA, 28.9), tec));
-  assert.equal(negro.t[0][1], 72.14);                // 48.17 + 23.97 = (28.90 + 14.38) ÷ 0.6
-  assert.equal(negro.p, 72.14);
-  assert.equal(negro.c, 43.28);                      // costo de la línea = pieza 28.90 + técnica 14.38 (para "Tu ganancia")
+  // Ambos colores usan el costo máximo del modelo (30, Azul Marino) para empatar con la tienda.
+  assert.deepEqual(negro.t, sumarTramos(tramosDeReglas(PLANTILLA, 30), tec));
+  assert.equal(negro.t[0][1], 73.97);                // 50.00 + 23.97 = (30 + 14.38) ÷ 0.6
+  assert.equal(negro.p, 73.97);
+  assert.deepEqual(marino.t, negro.t);               // mismo precio en todos los colores del modelo
+  assert.equal(negro.c, 43.28);                      // costo real de SU color = pieza 28.90 + técnica 14.38 (para "Tu ganancia")
   assert.equal(marino.c, 44.38);                     // fórmula sin x_prov_costo_centavos también suma técnica
   assert.equal(productos.find((p) => p.id === 903).c, 22.41); // vinculado con precio fijo: standard_price ya incluye técnica (no suma dos veces)
   assert.equal(productos.find((p) => p.id === 700).c, 6);   // los de siempre: su costo tal cual
-  assert.notDeepEqual(marino.t, negro.t);            // otro costo, otro precio
   assert.deepEqual(productos.find((p) => p.id === 700).t, [[50, 10]]);   // los de siempre, igual
 });
 await t("catálogo ?tmpl= trae solo ese producto (completar una línea pendiente)", async () => {
