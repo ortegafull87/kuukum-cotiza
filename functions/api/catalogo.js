@@ -57,14 +57,6 @@ export async function onRequestGet({ request, env, data }) {
       if (!reglasDe.has(tid)) reglasDe.set(tid, []);
       reglasDe.get(tid).push(it);
     }
-    // Costo máximo del producto (misma regla que geek-sync/worker.js): así la tienda y Cotiza dan exactamente los
-    // mismos precios por cantidad aunque un color cueste diferente; el costo `c` de cada variante sigue siendo el real.
-    const costoMaxDe = new Map();
-    for (const r of rows) {
-      const tid = m2oId(r.product_tmpl_id);
-      const c = Number(r.standard_price) || 0;
-      if (tid && c > (costoMaxDe.get(tid) || 0)) costoMaxDe.set(tid, c);
-    }
     const tramosDe = (tid, costo) => tramosDeReglas(reglasDe.get(tid), costo);
     // Precio pieza + técnica (casilla x_precio_desglose): los tramos del producto son solo la pieza. Se ofrece una
     // opción por técnica vendible de x_tecnica_ids con los tramos ya sumados (sin IVA), y no la pieza sola, para que
@@ -170,8 +162,7 @@ export async function onRequestGet({ request, env, data }) {
       // Odoo es solo la pieza ⇒ sumamos la técnica para "Tu ganancia". Con precio FIJO (aunque esté vinculado y tenga
       // x_prov_costo_centavos), geek-sync ya suma pieza + técnica en standard_price ⇒ no se suma dos veces.
       const esFormula = (reglasDe.get(tid) || []).some((x) => x.compute_price === "formula");
-      const costoTramo = costoMaxDe.get(tid) || c;
-      const ops = opsTec && opsTec.map((o) => ({ s: o.s, n: o.n, costo: o.costo, t: sumarTramos(tramosDe(tid, costoTramo), o.tec) })).filter((o) => o.t.length);
+      const ops = opsTec && opsTec.map((o) => ({ s: o.s, n: o.n, costo: o.costo, t: sumarTramos(tramosDe(tid, c), o.tec) })).filter((o) => o.t.length);
       if (ops && !ops.length) { revisar.push({ id: r.id, n: nombre, p, c, motivo: "Precio pieza + técnica sin técnica con precio de venta" }); continue; }
       if (ops) {
         const ex = extras(r);
@@ -180,7 +171,7 @@ export async function onRequestGet({ request, env, data }) {
         }
         continue;
       }
-      const tr = tramosDe(tid, costoTramo);
+      const tr = tramosDe(tid, c);
       if (tr && tr.length) {
         out.push({ k: String(r.id), id: r.id, n: nombre, p, c, iva, code, t: tr, min: tr[0][0] || undefined, ...extras(r) });
         continue;
