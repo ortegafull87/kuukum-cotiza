@@ -16,9 +16,10 @@ export async function onRequestPost({ request, env, data }) {
   if (!CON_CONECTOR.includes(provider)) return fail("Este proveedor todavía no se puede actualizar en línea.", 400);
   data.log.folio = `refrescar: ${provider} ${modelo}`;
   const horas = Number(env.CONSULTA_FRESCURA_HORAS) || 2;
+  const skusSync = provider === "for-promotional" ? [modelo] : skus;
   let r;
   try {
-    r = await consultarSincronizador(env, { provider, modelo, skus });
+    r = await consultarSincronizador(env, { provider, modelo, skus: skusSync });
     await anotarSalud(env, "sincronizador", true);
   } catch (e) {
     await anotarSalud(env, "sincronizador", false, e.message);
@@ -32,9 +33,15 @@ export async function onRequestPost({ request, env, data }) {
   }
   let stock = {};
   try {
-    for (const s of await platform(env).stock(provider, skus)) stock[s.sku] = vistaStock(s, horas);
+    for (const s of await platform(env).stock(provider, skusSync)) stock[s.sku] = vistaStock(s, horas);
   } catch (e) {
     return json({ estado: r.estado, donde: r.donde, ficha: r.ficha || null, stock: {}, aviso: "Stock actualizado, pero no se pudo releer: " + e.message });
+  }
+  if (provider === "for-promotional" && r.ficha && r.ficha.encontrado && (r.ficha.variantes || []).length) {
+    const rev = r.ficha.guardada || new Date().toISOString();
+    for (const v of r.ficha.variantes) {
+      stock[v.sku] = vistaStock({ sku: v.sku, status: v.status || "UNKNOWN", quantity: v.quantity ?? null, lastCheckedAt: rev }, horas);
+    }
   }
   // Por qué algún color no se actualizó (variante ambigua, no la tiene el proveedor…): se muestra junto al color.
   const motivos = {};

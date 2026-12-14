@@ -28,6 +28,19 @@ export async function onRequestGet({ request, env, data }) {
     return fail(e.message, 424);
   }
 
+  // Ficha guardada (24 h): para For Promotional (PDF sin colores), expande los colores de la ficha con el precio del modelo.
+  const ficha = await env.KK.get(`ficha:${provider}:${claveSku(modelo)}`, "json").catch(() => null);
+  if (provider === "for-promotional" && productos.length === 1 && !productos[0].variant && ficha && ficha.encontrado && (ficha.variantes || []).length) {
+    const base = productos[0];
+    productos = ficha.variantes.map((v) => ({ ...base, sku: v.sku, parentSku: base.sku || modelo, variant: v.color || null }));
+    for (const v of ficha.variantes) {
+      porSku.set(claveSku(v.sku), {
+        sku: v.sku, status: v.status || "UNKNOWN", quantity: v.quantity ?? null,
+        incomingQuantity: null, nextAvailabilityDate: null, lastCheckedAt: ficha.guardada || null,
+      });
+    }
+  }
+
   // Odoo: ¿ya está importado? y técnicas con costo. Si Odoo falla, la consulta sigue sin esos datos.
   // odoo.com limita la velocidad: técnicas guardadas 1 h y el cruce de cada modelo 15 min en el KV.
   let enOdoo = {}, tecnicas = [], avisoOdoo = null;
@@ -67,7 +80,6 @@ export async function onRequestGet({ request, env, data }) {
       categoria: x.category || null, costo: costoDe(x.price), stock: vistaStock(porSku.get(claveSku(x.sku)), horas),
       odoo: o ? { ...o, url: `${odooUrl}/odoo/product.template/${o.tmplId}` } : null };
   });
-  const ficha = await env.KK.get(`ficha:${provider}:${claveSku(modelo)}`, "json").catch(() => null);
   return json({
     provider, modelo: productos[0].parentSku || modelo, conConector: CON_CONECTOR.includes(provider), frescuraHoras: horas,
     refrescar: CON_CONECTOR.includes(provider) && (colores.some((c) => c.stock.vieja) || !ficha),
