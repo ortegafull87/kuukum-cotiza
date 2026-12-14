@@ -1,0 +1,4 @@
+{
+  "//": "Las librerías de esta carpeta son UMD. Para el servidor (lib/pdf-servidor.js) se cargan como CommonJS; el navegador las usa con <script> y no lee este archivo.",
+  "type": "commonjs"
+}
