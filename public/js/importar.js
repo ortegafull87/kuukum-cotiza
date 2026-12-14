@@ -5,8 +5,8 @@
 //    Si ella cierra la app, la sonda del sincronizador la termina sola; al volver se retoma el seguimiento.
 // 3) "Agregar a cotización": la línea entra como "importando, precio pendiente" y se completa sola con el precio de
 //    la lista de Odoo cuando termina (lo hace app.js con completarPendientes).
-import { api, ls } from "./store.js?v=0.4.35";
-import { maybeTour } from "./novedades.js?v=0.4.35";
+import { api, ls } from "./store.js?v=0.5.0";
+import { maybeTour } from "./novedades.js?v=0.5.0";
 
 let H = null;                                      // helpers de pantalla { $app, esc, money, toast, I, go }
 let APP = { completar: async () => {}, alCambiar: () => {}, agregar: () => {} };   // ganchos de app.js

@@ -75,6 +75,9 @@ jobs:
           npm run test:proveedores
           npm run test:consulta
           npm run test:importar
+          npm run test:pdf
+          npm run test:bot-productos
+          npm run test:bot-cotizacion
 
       - name: Faltan secretos
         run: |

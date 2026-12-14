@@ -1,18 +1,18 @@
-import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.4.35";
-import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.4.35";
-import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.4.35";
-import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.4.35";
-import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.4.35";
-import { openScanner, closeScanner } from "./scanner.js?v=0.4.35";
-import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.4.35";
-import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.4.35";
-import { desarmarSku } from "./sku.js?v=0.4.35";
-import { renderConsulta, ACT_CONSULTA, consultaOcupada, repintarModelo } from "./consulta.js?v=0.4.35";
-import { iniciarImportaciones, importacion, TERMINADA } from "./importar.js?v=0.4.35";
+import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.5.0";
+import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.5.0";
+import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.5.0";
+import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.5.0";
+import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.5.0";
+import { openScanner, closeScanner } from "./scanner.js?v=0.5.0";
+import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.5.0";
+import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.5.0";
+import { desarmarSku } from "./sku.js?v=0.5.0";
+import { renderConsulta, ACT_CONSULTA, consultaOcupada, repintarModelo } from "./consulta.js?v=0.5.0";
+import { iniciarImportaciones, importacion, TERMINADA } from "./importar.js?v=0.5.0";
 
 const CLIENT_ID = "273765990336-id4d6tq1b77lqq35si9rk66eb94k16h3.apps.googleusercontent.com";
 // Versión: la cambia scripts/bump-version.mjs junto con public/version.json y CACHE de sw.js.
-const APP_VERSION = "0.4.35";
+const APP_VERSION = "0.5.0";
 // Canal por el que llegó el cliente. Los de texto (sin ícono) son buscadores, asistentes de IA y la tienda en línea.
 const CANALES = [["WA", "WhatsApp"], ["IG", "Instagram"], ["FB", "Facebook"], ["TT", "TikTok"],
   ["GO", "Google"], ["GP", "ChatGPT"], ["GE", "Gemini"], ["CL", "Claude"], ["TI", "Tienda"], ["OT", "Otro"]];
@@ -892,6 +892,8 @@ const CFG_FIELDS = [
     ["temporada_alta_meses", "Meses de temporada alta", "", "Números de mes separados por coma (11,12 = noviembre y diciembre). Vacío = sin temporada alta."],
     ["temporada_alta_dias_extra", "Días extra en temporada alta", "numeric", "El tiempo de entrega sale de cada producto en Odoo (Ventas → Plazo de entrega al cliente: máximo de días hábiles hasta 100 piezas). Se toma el mayor de la cotización y en temporada alta se suman estos días. «Tiempo de entrega» de arriba se usa sin partidas, con más de 100 piezas o con un producto sin plazo."],
     ["vigencia_dias", "Vigencia (días)", "numeric"], ["terminos", "Términos y condiciones", "area"]]],
+  ["Kumi (WhatsApp)", [["kumi_total_maximo", "Total máximo que Kumi cotiza sola (con IVA)", "numeric", "Arriba de este total, Kumi no cotiza y pasa la conversación a Eunice."],
+    ["existencia_horas_frescura", "Horas que vale una lectura de existencia", "numeric", "Después de este tiempo, la existencia automática del proveedor se da como «por confirmar»."]]],
   ["Correo", [["correo_cotizacion", "Mensaje del correo de cotización", "area", "Puedes usar {cliente}, {folio}, {total}, {vigencia} y {whatsapp}. Solo se manda a clientes con al menos una compra."],
     ["correo_remitente", "Remitente de los correos (dirección de Odoo)", "email", "Debe ser del dominio de Odoo (p. ej. notifications@kuukum.odoo.com) para no caer en spam."]]],
   ["Acceso", [["usuarios_permitidos", "Correos con acceso (uno por línea)", "area"]]]

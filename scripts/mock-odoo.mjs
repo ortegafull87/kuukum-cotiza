@@ -17,7 +17,9 @@ const db = {
   ],
   "product.product": [
     { id: 10, display_name: "Playera Unisex Algodón Blanca M Serigrafía Frente", default_code: "PLA-001", list_price: 180, standard_price: 90, taxes_id: [14], sale_ok: true, active: true, product_tmpl_id: [10, "Playera Unisex"], categ_id: false },
-    { id: 11, display_name: "Gorra Bordada Negra", default_code: "KU-GOR-A2148-NEG", list_price: 150, standard_price: 70, taxes_id: [14], sale_ok: true, active: true, product_tmpl_id: [11, "Gorra Bordada"], categ_id: [15, "Promocionales"], product_template_attribute_value_ids: [60] },
+    { id: 11, display_name: "Gorra Bordada Negra", default_code: "KU-GOR-A2148-NEG", list_price: 150, standard_price: 70, taxes_id: [14], sale_ok: true, active: true, product_tmpl_id: [11, "Gorra Bordada"], categ_id: [15, "Promocionales"], product_template_attribute_value_ids: [60],
+      x_prov_estado: "disponible", x_disp_proveedor: 40, x_llegada_fecha: "2026-12-15", x_llegada_cantidad: 300, x_existencia_fuente: "Prueba",
+      x_existencia_actualizada: new Date().toISOString().slice(0, 19).replace("T", " ") },
     // Consulta de proveedores (0.4.29): un producto ya importado de Doble Vela y dos técnicas (servicios). sale_ok false
     // para no cambiar el catálogo de cotizar que revisa e2e.
     { id: 12, display_name: "Bolígrafo GL5010 Amarillo", default_code: "KPB1234", list_price: 12, standard_price: 4.93, taxes_id: [14], sale_ok: false, active: true, product_tmpl_id: [12, "Bolígrafo GL5010"], categ_id: false },
@@ -161,6 +163,7 @@ const METHODS = {
     return true;
   },
   action_quotation_sent: (m, b) => { for (const id of b.ids) { const r = rec(m, id); if (r.state !== "draft") err(422, "Only draft orders can be marked as sent directly."); r.state = "sent"; r.write_date = now(); } return true; },
+  action_cancel: (m, b) => { for (const id of b.ids) { const r = rec(m, id); if (r.state === "sale") err(422, "Confirmed orders cannot be cancelled here."); r.state = "cancel"; r.write_date = now(); } return true; },
   action_draft: (m, b) => { for (const id of b.ids) { const r = rec(m, id); if (["cancel", "sent"].includes(r.state)) { r.state = "draft"; r.write_date = now(); } } return true; },
   message_post: (m, b) => b.ids.map((id) => {
     const msg = { id: ++seq.n, model: m, res_id: id, body: b.body, body_is_html: !!b.body_is_html, subject: b.subject || false,

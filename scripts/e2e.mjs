@@ -329,5 +329,87 @@ ok(r.status === 403 && r.data.auth === true, "correo sin acceso -> 403 auth:true
   } else console.log("  (sin archivo de log de wrangler: se omite la revisión de la línea JSON)");
 }
 
+// 11. Kumi: token del bot (BOT_TOKEN=bot-test) y lista cerrada
+const BOT = "bot-test";
+async function conToken(path, token, body) {
+  const headers = { "content-type": "application/json" };
+  if (token) headers.authorization = "Bearer " + token;
+  const r = await fetch(APP + "/api/" + path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, data: await r.json().catch(() => null) };
+}
+{
+  ok((await conToken("bot/productos?q=gorra")).status === 401, "bot sin token → 401");
+  ok((await conToken("bot/productos?q=gorra", "otro")).status === 401, "bot con token equivocado → 401");
+  ok((await conToken("catalogo", BOT)).status === 401, "token del bot no abre la app (/api/catalogo → 401)");
+  ok((await api("bot/productos?q=gorra")).status === 401, "cookie de la app no abre /api/bot/* → 401");
+  const nada = await conToken("bot/nada", BOT);
+  ok(nada.status === 404 && nada.data && /no disponible/i.test(nada.data.error), "ruta del bot fuera de la lista → 404", nada);
+}
+
+// 12. Kumi: búsqueda de productos sin costos ni proveedores; la app sigue viendo proveedores
+{
+  const PROH = ["c", "prov", "costo", "standard_price", "purchase_price", "x_costo_desglose"];
+  const malas = (x, out = []) => { if (Array.isArray(x)) x.forEach((v) => malas(v, out)); else if (x && typeof x === "object")
+    for (const [k, v] of Object.entries(x)) { if (PROH.includes(k)) out.push(k); malas(v, out); } return out; };
+  const r = await conToken("bot/productos?q=gorra&cantidad=5", BOT);
+  ok(r.status === 200 && Array.isArray(r.data.productos) && r.data.productos.length > 0, "bot: buscar «gorra» → 200 con productos", r);
+  ok(r.status === 200 && malas(r.data).length === 0, "bot: sin llaves prohibidas", r.data);
+  ok(r.status === 200 && r.data.productos.every((p) => p.existencia && p.existencia.estado), "bot: cada producto trae existencia.estado", r.data);
+  ok(!JSON.stringify(r.data || {}).match(/Geek Promocionales|Cromografic|A090744/), "bot: sin nombres ni códigos de proveedor");
+  ok((await conToken("bot/productos", BOT)).status === 400, "bot: sin q → 400");
+  const app = await api("catalogo");
+  ok(app.status === 200 && app.data.productos.some((p) => Array.isArray(p.prov) && p.prov.length), "la app (cookie) sigue recibiendo proveedores", app.status);
+}
+
+// 13. Kumi: cotización oficial desde el bot
+{
+  const cuerpo = { conversacion: 9001, cliente: { nombre: "PRUEBA KUMI", tel: "442 555 0101" }, partidas: [{ k: "11", cantidad: 10, precio: 1 }] };
+  const ordenesAntes = (await state())["sale.order"].length;
+  const r1 = await conToken("bot/cotizaciones", BOT, cuerpo);
+  ok(r1.status === 200 && r1.data.folio === "AP-B0001", "bot: crear cotización → AP-B0001", r1);
+  ok(r1.status === 200 && r1.data.total === 1740 && r1.data.partidas[0].cantidad === 10 && r1.data.partidas[0].precio === 174 && /\/api\/bot\/cotizaciones\/AP-B0001\/pdf$/.test(r1.data.pdf_url),
+    "bot: respuesta con total, partidas y pdf_url", r1.data);
+  const r2 = await conToken("bot/cotizaciones", BOT, cuerpo);
+  ok(r2.status === 200 && r2.data.folio === "AP-B0001", "bot: el mismo cuerpo regresa el mismo folio", r2.data);
+  const ordenes = (await state())["sale.order"];
+  ok(ordenes.length === ordenesAntes + 1, "bot: una sola orden en Odoo pese al reintento", ordenes.length - ordenesAntes);
+  const so = ordenes.find((o) => o.client_order_ref === "AP-B0001") || ordenes[ordenes.length - 1];
+  const sello = ((String(so.note || "")).match(/Sello ([A-Z0-9-]+)/) || [])[1];
+  const v = await api("verificar?folio=AP-B0001&sello=" + encodeURIComponent(sello || ""));
+  ok(v.status === 200 && v.data.estado === "autentica", "bot: el sello de Kumi verifica en Cotiza", v.data);
+  const caro = await conToken("bot/cotizaciones", BOT, { ...cuerpo, conversacion: 9002, partidas: [{ k: "11", cantidad: 100 }] });
+  ok(caro.status === 422 && caro.data.motivo === "total_maximo", "bot: arriba del máximo → 422 total_maximo", caro);
+  let ultimo = null;
+  for (let i = 0; i < 31; i++) ultimo = await conToken("bot/cotizaciones", BOT, { conversacion: 9003, cliente: { nombre: "X", tel: "1" }, partidas: [{ k: "nada", cantidad: 1 }] });
+  ok(ultimo.status === 429, "bot: la llamada 31 en el mismo minuto → 429", ultimo.status);
+}
+
+// 14. Kumi: estado, PDF, marcar enviada y descartar
+{
+  const st0 = await conToken("bot/cotizaciones/AP-B0001", BOT);
+  ok(st0.status === 200 && st0.data.folio === "AP-B0001" && st0.data.estado === "draft" && st0.data.procede === null, "bot: estado inicial draft, procede null", st0);
+  const pdf = await fetch(APP + "/api/bot/cotizaciones/AP-B0001/pdf", { headers: { authorization: "Bearer " + BOT } });
+  const bytes = new Uint8Array(await pdf.arrayBuffer());
+  ok(pdf.status === 200 && pdf.headers.get("content-type") === "application/pdf" && new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-",
+    "bot: el PDF de AP-B0001 empieza con %PDF-", pdf.status);
+  ok(/inline; filename="Cotizacion-AP-B0001\.pdf"/.test(pdf.headers.get("content-disposition") || ""), "bot: PDF inline con nombre", pdf.headers.get("content-disposition"));
+  ok((await fetch(APP + "/api/bot/cotizaciones/AP-L0001/pdf", { headers: { authorization: "Bearer " + BOT } })).status === 404, "bot: folio de otra letra → 404");
+  ok((await fetch(APP + "/api/bot/cotizaciones/AP-B0999/pdf", { headers: { authorization: "Bearer " + BOT } })).status === 404, "bot: folio de Kumi que no existe → 404");
+  const ref = (f) => (state()).then((st) => st["sale.order"].find((o) => o.client_order_ref === f));
+  const e1 = await conToken("bot/cotizaciones/AP-B0001/enviada", BOT, {});
+  ok(e1.status === 200 && (await ref("AP-B0001")).state === "sent", "bot: enviada deja la orden en sent", e1);
+  const e2 = await conToken("bot/cotizaciones/AP-B0001/enviada", BOT, {});
+  ok(e2.status === 200 && (await ref("AP-B0001")).state === "sent", "bot: repetir enviada no la cambia", e2);
+  const nueva = await conToken("bot/cotizaciones", BOT, { conversacion: 9010, cliente: { nombre: "PRUEBA KUMI", tel: "442 555 0101" }, partidas: [{ k: "11", cantidad: 12 }] });
+  const d1 = await conToken(`bot/cotizaciones/${nueva.data.folio}/descartar`, BOT, {});
+  const so = await ref(nueva.data.folio);
+  ok(d1.status === 200 && d1.data.estado === "cancel" && so.state === "cancel", "bot: descartar un borrador → cancel", d1);
+  const conf = await conToken("bot/cotizaciones", BOT, { conversacion: 9011, cliente: { nombre: "PRUEBA KUMI", tel: "442 555 0101" }, partidas: [{ k: "11", cantidad: 13 }] });
+  const soConf = await ref(conf.data.folio);
+  await setOdoo("sale.order", soConf.id, { state: "sale" });
+  const d2 = await conToken(`bot/cotizaciones/${conf.data.folio}/descartar`, BOT, {});
+  ok(d2.status === 409 && (await ref(conf.data.folio)).state === "sale", "bot: descartar una confirmada → 409 y no cambia", d2);
+}
+
 console.log(fails ? `\n${fails} prueba(s) fallaron` : "\nTodo bien");
 process.exit(fails ? 1 : 0);
