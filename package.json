@@ -18,7 +18,8 @@
     "test:importar": "node scripts/test-importar.mjs",
     "test:pdf": "node scripts/test-pdf.mjs",
     "test:bot-productos": "node scripts/test-bot-productos.mjs",
-    "test:bot-cotizacion": "node scripts/test-bot-cotizacion.mjs"
+    "test:bot-cotizacion": "node scripts/test-bot-cotizacion.mjs",
+    "test:diseno": "node scripts/test-diseno.mjs"
   },
   "devDependencies": {
     "driver.js": "^1.10.2",

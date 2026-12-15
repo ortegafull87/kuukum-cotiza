@@ -1,18 +1,19 @@
-import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.5.0";
-import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.5.0";
-import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.5.0";
-import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.5.0";
-import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.5.0";
-import { openScanner, closeScanner } from "./scanner.js?v=0.5.0";
-import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.5.0";
-import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.5.0";
-import { desarmarSku } from "./sku.js?v=0.5.0";
-import { renderConsulta, ACT_CONSULTA, consultaOcupada, repintarModelo } from "./consulta.js?v=0.5.0";
-import { iniciarImportaciones, importacion, TERMINADA } from "./importar.js?v=0.5.0";
+import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.5.1";
+import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.5.1";
+import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.5.1";
+import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.5.1";
+import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.5.1";
+import { openScanner, closeScanner } from "./scanner.js?v=0.5.1";
+import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.5.1";
+import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.5.1";
+import { desarmarSku } from "./sku.js?v=0.5.1";
+import { renderConsulta, ACT_CONSULTA, consultaOcupada, repintarModelo } from "./consulta.js?v=0.5.1";
+import { renderDiseno, ACT_DISENO } from "./diseno.js?v=0.5.1";
+import { iniciarImportaciones, importacion, TERMINADA } from "./importar.js?v=0.5.1";
 
 const CLIENT_ID = "273765990336-id4d6tq1b77lqq35si9rk66eb94k16h3.apps.googleusercontent.com";
 // Versión: la cambia scripts/bump-version.mjs junto con public/version.json y CACHE de sw.js.
-const APP_VERSION = "0.5.0";
+const APP_VERSION = "0.5.1";
 // Canal por el que llegó el cliente. Los de texto (sin ícono) son buscadores, asistentes de IA y la tienda en línea.
 const CANALES = [["WA", "WhatsApp"], ["IG", "Instagram"], ["FB", "Facebook"], ["TT", "TikTok"],
   ["GO", "Google"], ["GP", "ChatGPT"], ["GE", "Gemini"], ["CL", "Claude"], ["TI", "Tienda"], ["OT", "Otro"]];
@@ -341,6 +342,7 @@ function renderRoute() {
   if (r.startsWith("/cotizacion/")) return renderDetail(decodeURIComponent(r.split("/")[2]));
   if (r.startsWith("/ajustes")) return renderSettings();
   if (r.startsWith("/consulta")) return renderConsulta({ $app, esc, money, toast, I, go }, r);
+  if (r === "/diseno") return renderDiseno({ $app, esc, toast, I, go });
   if (r.startsWith("/registro")) return renderServerLog();
   if (r.startsWith("/verificar")) return renderVerify(r.split("/").slice(2).map(decodeURIComponent));
   return renderList();
@@ -923,6 +925,10 @@ function renderSettings() {
         <div class="card"><h3>Proveedores</h3>
           <div class="muted small">Busca un producto del proveedor por SKU, nombre o categoría: costo, existencias al momento, foto y costo real con la técnica.</div>
           <button class="pill soft block" data-act="nav" data-to="/consulta" id="btn-consulta">Consultar proveedor</button>
+        </div>
+        <div class="card"><h3>Diseño</h3>
+          <div class="muted small">Revisa si el logo o archivo del cliente es apto para la técnica (resolución, colores, fondo y texto sugerido).</div>
+          <button class="pill soft block" data-act="nav" data-to="/diseno" id="btn-diseno">Validar diseño</button>
         </div>
         <div class="card"><h3>Datos</h3>
           <div class="muted small">${S.catalog.length} productos y ${S.clientes.length} clientes guardados en el teléfono.</div>
@@ -1742,7 +1748,7 @@ async function pullRefresh() {
   finally { PTR.activo = false; if (route().startsWith("/cotizaciones")) renderList(); }
 }
 
-Object.assign(ACT, ACT_CONSULTA);
+Object.assign(ACT, ACT_CONSULTA, ACT_DISENO);
 
 // Delegación de eventos
 document.addEventListener("click", (e) => {
