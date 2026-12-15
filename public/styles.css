@@ -396,3 +396,31 @@ html.hoja-abierta, html.hoja-abierta body { overflow: hidden; overscroll-behavio
 .line.pend .pmsg { padding: 8px 0; color: var(--muted); }
 .line.pend .pmsg b { color: var(--warn); }
 .line.pend .ldesc b { display: block; font-size: 16px; padding: 4px 0; }
+
+/* ---------- Validar diseño (0.5.1) ---------- */
+.ds-drop { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 14px; background: var(--surface-2); cursor: pointer; }
+.ds-drop.con { border-style: solid; border-color: var(--accent); }
+.ds-drop-txt { display: grid; gap: 2px; min-width: 0; }
+.ds-drop-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-prev { width: 52px; height: 52px; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid var(--line); flex: none; }
+.ds-res-card { gap: 14px; }
+.ds-sem { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.ds-sem-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--neutral); }
+.ds-sem-tit { font-size: 18px; font-weight: 800; line-height: 1.2; }
+.ds-sem.ok { background: rgba(22, 163, 74, .12); color: var(--ok); }
+.ds-sem.ok .ds-sem-dot { background: var(--ok); }
+.ds-sem.warn { background: rgba(217, 119, 6, .12); color: var(--warn); }
+.ds-sem.warn .ds-sem-dot { background: var(--warn); }
+.ds-sem.arte { background: rgba(234, 88, 12, .14); color: #c2410c; }
+.ds-sem.arte .ds-sem-dot { background: #ea580c; }
+.ds-sem.manual { background: rgba(100, 116, 139, .14); color: var(--fg); }
+.ds-sem.manual .ds-sem-dot { background: #64748b; }
+.ds-sem.err { background: rgba(220, 38, 38, .12); color: var(--error); }
+.ds-sem.err .ds-sem-dot { background: var(--error); }
+.ds-conf { margin-left: auto; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--surface); color: var(--muted); white-space: nowrap; }
+.ds-sec { display: grid; gap: 6px; }
+.ds-sec h4 { margin: 0; font-size: 14px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.ds-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ds-chip { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; font-size: 14px; font-weight: 700; background: rgba(234, 88, 12, .12); color: #c2410c; }
+.ds-lista { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 15px; }
+.ds-msg { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: 15px; line-height: 1.45; white-space: pre-wrap; }

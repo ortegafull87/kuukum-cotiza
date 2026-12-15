@@ -78,6 +78,7 @@ jobs:
           npm run test:pdf
           npm run test:bot-productos
           npm run test:bot-cotizacion
+          npm run test:diseno
 
       - name: Faltan secretos
         run: |
