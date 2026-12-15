@@ -77,5 +77,56 @@ const envOk = { DISENO_API_URL: "https://n8n.techkum.link/webhook/revisar-diseno
   ok(res.status === 200 && (await res.json()).veredicto === "apto", "JSON con base64 también funciona");
 }
 
+// 7. Caché en KV: mismo archivo + técnica + producto (aunque cambie nombre) responde desde caché sin llamar a n8n
+{
+  const store = new Map();
+  let lastTtl = null;
+  const KK = {
+    get: async (k, t) => { const v = store.get(k); return v ? (t === "json" ? JSON.parse(v) : v) : null; },
+    put: async (k, v, opts) => { store.set(k, v); lastTtl = opts && opts.expirationTtl; }
+  };
+  const envKv = { ...envOk, KK };
+  let llamadas = 0;
+  const fakeFetch = async () => {
+    llamadas++;
+    return new Response(JSON.stringify({ veredicto: "apto", trabajo_arte: [], motivos: ["Logo ok"], tecnico: { dpi_efectivo: 600 }, para_cliente: "Listo" }), { status: 200 });
+  };
+  const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
+  const makeReq = (nombre, tecnica, producto) => {
+    const fd = new FormData();
+    fd.append("archivo", new File([bytes], nombre, { type: "image/png" }));
+    if (tecnica) fd.append("tecnica", tecnica);
+    if (producto) fd.append("producto", producto);
+    return new Request("https://app.test/api/revisar-diseno", { method: "POST", body: fd });
+  };
+
+  // Primera vez: miss → llama a n8n y guarda con TTL 12 h (43200 s)
+  const r1 = await revisarDiseno(makeReq("logo.png", "Grabado láser", "Termo"), envKv, { config: { diseno_cache_horas: 12 }, log: {} }, fakeFetch);
+  const b1 = await r1.json();
+  ok(r1.status === 200 && !b1.desde_cache && llamadas === 1 && lastTtl === 43200, "caché miss llama a n8n y guarda con TTL 12 h (43200 s)");
+
+  // Segunda vez: mismo archivo con otro nombre, misma técnica y producto → hit sin llamar a n8n
+  const data2 = { config: { diseno_cache_horas: 12 }, log: {} };
+  const r2 = await revisarDiseno(makeReq("IMG_9999.png", "Grabado láser", "Termo"), envKv, data2, fakeFetch);
+  const b2 = await r2.json();
+  ok(r2.status === 200 && b2.desde_cache === true && llamadas === 1 && /cache/.test(data2.log.folio), "mismo archivo + técnica + producto responde desde caché sin gastar tokens");
+
+  // Tercera vez: misma imagen pero diferente producto → miss (llama a n8n)
+  const r3 = await revisarDiseno(makeReq("logo.png", "Grabado láser", "Playera"), envKv, { config: { diseno_cache_horas: 12 }, log: {} }, fakeFetch);
+  const b3 = await r3.json();
+  ok(r3.status === 200 && !b3.desde_cache && llamadas === 2, "mismo archivo con otro producto no usa el caché del anterior");
+
+  // Caché desactivada (diseno_cache_horas: 0) → siempre llama a n8n
+  const r4 = await revisarDiseno(makeReq("logo.png", "Grabado láser", "Termo"), envKv, { config: { diseno_cache_horas: 0 }, log: {} }, fakeFetch);
+  const b4 = await r4.json();
+  ok(r4.status === 200 && !b4.desde_cache && llamadas === 3, "con diseno_cache_horas = 0 se salta el caché");
+
+  // Falla transitoria de Claude → NO se guarda en caché
+  const storeAntes = store.size;
+  const r5 = await revisarDiseno(makeReq("logo.png", "Bordado", "Gorra"), envKv, { config: { diseno_cache_horas: 12 }, log: {} }, async () =>
+    new Response(JSON.stringify({ veredicto: "revisar_persona", trabajo_arte: [], motivos: ["No se pudo revisar automáticamente: 529 overloaded"], para_cliente: "Lo revisa una persona." }), { status: 200 }));
+  ok(r5.status === 200 && store.size === storeAntes, "falla transitoria de Claude no se guarda en caché");
+}
+
 if (fails) { console.log(`\n${fails} prueba(s) fallaron`); process.exit(1); }
 console.log("\nTodas pasaron");

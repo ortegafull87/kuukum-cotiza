@@ -13,6 +13,9 @@ export async function onRequestPut({ request, env, data }) {
   next.vigencia_dias = Math.max(1, Number(next.vigencia_dias) || 15);
   next.kumi_total_maximo = Math.max(0, Number(next.kumi_total_maximo) || 0);
   next.existencia_horas_frescura = Math.max(1, Number(next.existencia_horas_frescura) || 24);
+  const rawCache = next.diseno_cache_horas;
+  next.diseno_cache_horas = rawCache === "" || rawCache === null || rawCache === undefined || Number.isNaN(Number(rawCache))
+    ? 12 : Math.min(168, Math.max(0, Number(rawCache)));
   next.temporada_alta_dias_extra = Math.min(30, Math.max(0, Math.round(Number(next.temporada_alta_dias_extra) || 0)));
   if (String(next.usuarios_permitidos || "").trim()) {
     const list = String(next.usuarios_permitidos).toLowerCase().split(/[\s,;]+/).filter(Boolean);
