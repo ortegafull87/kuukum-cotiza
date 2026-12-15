@@ -1,6 +1,6 @@
 // Validar diseño (0.5.1): pantalla interna desde Ajustes → sube un archivo de diseño a POST /api/revisar-diseno
 // (proxy autenticado hacia n8n «API – Revisar diseño») y muestra semáforo, trabajos de arte, datos técnicos y texto para el cliente.
-import { AuthError, logError } from "./store.js?v=0.5.1";
+import { AuthError, logError } from "./store.js?v=0.5.2";
 
 const MAX_MB = 15;
 const MAX_BYTES = MAX_MB * 1024 * 1024;
@@ -153,6 +153,8 @@ function resultadoHtml(r) {
         </div>
         ${r.confianza ? `<span class="ds-conf">Confianza ${esc(r.confianza)}</span>` : ""}
       </div>
+
+      ${r.desde_cache ? `<div class="muted small">Resultado obtenido de caché (sin gasto adicional de tokens).</div>` : ""}
 
       ${r.alerta ? `<div class="notice err small"><b>Archivo sospechoso (${esc(r.alerta.nivel || "riesgo")}):</b> ${esc(r.alerta.motivo || "")}</div>` : ""}
 

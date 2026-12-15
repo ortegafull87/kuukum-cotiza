@@ -1,19 +1,19 @@
-import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.5.1";
-import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.5.1";
-import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.5.1";
-import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.5.1";
-import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.5.1";
-import { openScanner, closeScanner } from "./scanner.js?v=0.5.1";
-import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.5.1";
-import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.5.1";
-import { desarmarSku } from "./sku.js?v=0.5.1";
-import { renderConsulta, ACT_CONSULTA, consultaOcupada, repintarModelo } from "./consulta.js?v=0.5.1";
-import { renderDiseno, ACT_DISENO } from "./diseno.js?v=0.5.1";
-import { iniciarImportaciones, importacion, TERMINADA } from "./importar.js?v=0.5.1";
+import { calc, money, r2, parseMoney, margenLinea, precioDesdeMargen, MARGEN_MAX, precioTramo, tramoTexto, opcionesComparativa, plazoEntrega } from "./calc.js?v=0.5.2";
+import { formatSeal, cleanSeal, folioVisible, splitFolio } from "./canonical.js?v=0.5.2";
+import { enrich, filter, facetValues, FACETAS } from "./catalog.js?v=0.5.2";
+import { ls, api, AuthError, quotes, nextFolio, needsSync, revOf, syncAll, saveSealKey, sign, clearKeys, outbox, flushOutbox, logError, refreshEstados } from "./store.js?v=0.5.2";
+import { preloadLogo, sharePdf, pdfBase64 } from "./pdf.js?v=0.5.2";
+import { openScanner, closeScanner } from "./scanner.js?v=0.5.2";
+import { collectDiagnostics, diagText } from "./diagnostics.js?v=0.5.2";
+import { NOVEDADES, maybeTour, startTour } from "./novedades.js?v=0.5.2";
+import { desarmarSku } from "./sku.js?v=0.5.2";
+import { renderConsulta, ACT_CONSULTA, consultaOcupada, repintarModelo } from "./consulta.js?v=0.5.2";
+import { renderDiseno, ACT_DISENO } from "./diseno.js?v=0.5.2";
+import { iniciarImportaciones, importacion, TERMINADA } from "./importar.js?v=0.5.2";
 
 const CLIENT_ID = "273765990336-id4d6tq1b77lqq35si9rk66eb94k16h3.apps.googleusercontent.com";
 // Versión: la cambia scripts/bump-version.mjs junto con public/version.json y CACHE de sw.js.
-const APP_VERSION = "0.5.1";
+const APP_VERSION = "0.5.2";
 // Canal por el que llegó el cliente. Los de texto (sin ícono) son buscadores, asistentes de IA y la tienda en línea.
 const CANALES = [["WA", "WhatsApp"], ["IG", "Instagram"], ["FB", "Facebook"], ["TT", "TikTok"],
   ["GO", "Google"], ["GP", "ChatGPT"], ["GE", "Gemini"], ["CL", "Claude"], ["TI", "Tienda"], ["OT", "Otro"]];
@@ -895,12 +895,24 @@ const CFG_FIELDS = [
     ["temporada_alta_dias_extra", "Días extra en temporada alta", "numeric", "El tiempo de entrega sale de cada producto en Odoo (Ventas → Plazo de entrega al cliente: máximo de días hábiles hasta 100 piezas). Se toma el mayor de la cotización y en temporada alta se suman estos días. «Tiempo de entrega» de arriba se usa sin partidas, con más de 100 piezas o con un producto sin plazo."],
     ["vigencia_dias", "Vigencia (días)", "numeric"], ["terminos", "Términos y condiciones", "area"]]],
   ["Kumi (WhatsApp)", [["kumi_total_maximo", "Total máximo que Kumi cotiza sola (con IVA)", "numeric", "Arriba de este total, Kumi no cotiza y pasa la conversación a Eunice."],
-    ["existencia_horas_frescura", "Horas que vale una lectura de existencia", "numeric", "Después de este tiempo, la existencia automática del proveedor se da como «por confirmar»."]]],
+    ["existencia_horas_frescura", "Horas que vale una lectura de existencia", "numeric", "Después de este tiempo, la existencia automática del proveedor se da como «por confirmar»."],
+    ["diseno_cache_horas", "Caché de validación de diseño (horas)", "numeric", "Si se vuelve a revisar el mismo archivo con la misma técnica y producto dentro de este tiempo, responde desde caché sin gastar tokens (0 = sin caché)."]]],
   ["Correo", [["correo_cotizacion", "Mensaje del correo de cotización", "area", "Puedes usar {cliente}, {folio}, {total}, {vigencia} y {whatsapp}. Solo se manda a clientes con al menos una compra."],
     ["correo_remitente", "Remitente de los correos (dirección de Odoo)", "email", "Debe ser del dominio de Odoo (p. ej. notifications@kuukum.odoo.com) para no caer en spam."]]],
   ["Acceso", [["usuarios_permitidos", "Correos con acceso (uno por línea)", "area"]]]
 ];
+let novedadesVis = 3;
+function novedadesHtml() {
+  const items = NOVEDADES.slice(0, novedadesVis)
+    .map((n) => `<div class="toggle"><span>${esc(n.titulo)}</span><button class="pill soft" data-act="verTour" data-id="${esc(n.id)}">Ver</button></div>`)
+    .join("");
+  const mas = novedadesVis < NOVEDADES.length
+    ? `<button class="linkbtn" type="button" data-act="verMasNovedades" style="justify-self:center">Ver más</button>`
+    : "";
+  return items + mas;
+}
 function renderSettings() {
+  novedadesVis = 3;
   const c = S.cfg || {};
   const users = c.usuarios_permitidos || "loidaegr@gmail.com\nortegafull87@gmail.com\nkuukum.mx@gmail.com";
   $app.innerHTML = `
@@ -962,7 +974,7 @@ function renderSettings() {
         </div>
         <div class="card"><h3>Novedades</h3>
           <div class="muted small">Vuelve a ver cómo funciona lo nuevo.</div>
-          ${NOVEDADES.map((n) => `<div class="toggle"><span>${esc(n.titulo)}</span><button class="pill soft" data-act="verTour" data-id="${esc(n.id)}">Ver</button></div>`).join("")}
+          <div id="nov-lista" class="content" style="padding:0;gap:8px">${novedadesHtml()}</div>
         </div>
         <div class="card"><h3>Sesión</h3>
           <div class="muted small">Sesión: ${esc(S.user.email)}</div>
@@ -1312,6 +1324,11 @@ const ACT = {
     const n = NOVEDADES.find((x) => x.id === el.dataset.id); if (!n) return;
     go(n.ruta.slice(1));
     setTimeout(() => startTour(n.id, { forzar: true }), 450);   // después del render de esa pantalla
+  },
+  verMasNovedades: () => {
+    novedadesVis = Math.min(NOVEDADES.length, novedadesVis + 3);
+    const box = document.getElementById("nov-lista");
+    if (box) box.innerHTML = novedadesHtml();
   },
   sync: (el) => {
     if (!navigator.onLine) return toast("Sin internet. Se sube solo cuando regrese la conexión.");
